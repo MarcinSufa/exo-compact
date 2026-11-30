@@ -10,11 +10,12 @@ Notable changes per version. `plugin/compact/CONTRACT.md` has the full behaviour
   session from the prompt cache and paid for the whole context. Without a usage from the host the lines are as before,
   and the `error` line never has the fields. The counts are read as the typings Claude Code 2.1.292 writes give them,
   not yet confirmed in a live session.
-- `prompt.submit` acts only on a prompt a person typed. Claude Code also runs it for Code Mode script output and Poll,
-  scheduled tasks, `/loop` wakeups and subagent reports, and a long one could be saved as a task brief, cut the
-  session, adopt rules files, request labels or get push context. Skipped now: a `source` of `poll_event`, `sdk`,
-  `system`, `loop_wakeup` or `schedule_wakeup`, an `origin.kind` other than `composer` or `bridge`, and
-  `isMeta: true`. A prompt with neither signal counts as typed (Claude Code 2.1.327 omits `source` on typed prompts),
+- `prompt.submit` no longer acts on a prompt the host marks as not typed by a person. Claude Code also runs it for
+  Code Mode script output and Poll, scheduled tasks, `/loop` wakeups and subagent reports, and a long one could be
+  saved as a task brief, cut the session, adopt rules files, request labels or get push context. Skipped now: a
+  `source` of `poll_event`, `sdk`, `system`, `loop_wakeup` or `schedule_wakeup`, an `origin.kind` other than
+  `composer` or `bridge`, and `isMeta: true`. Anything else counts as typed, a prompt with no `source` and no origin
+  and one with a `source` the plugin does not know included (Claude Code 2.1.327 omits `source` on typed prompts),
   and the hook never blocks a prompt on this verdict.
 
 ## 4.10.2 - 2026-10-29
