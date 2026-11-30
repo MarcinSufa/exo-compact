@@ -3001,7 +3001,8 @@ section (S5f) already covers the median 4 calls, and the audit's median card age
 what the 60% one does, so a card less than 15 calls old is not worth one. One at a time per session (the existing guard); a
 fork that returns nothing gives the step back like any refresh. Cost: one extra background fork per cut cycle, at most. Log:
 `task_card.refresh=start ctx=<n> window=<n> n=<refreshes> late=1 calls=<calls since the card>`, then the usual
-`task_card.refresh=written|unparsed|no_reply|error`. Nothing is logged when the option is off.
+`task_card.refresh=written|unparsed|no_reply|error` (the first three with the fork's usage after them, S5z). Nothing is
+logged when the option is off.
 
 **Age line** (cut, `session.compact`, option on, a card in the seed). `cardAgeLine` appends one line to the end of the card
 section: `(card written N tool calls before the kept messages; the messages below are newer)` with N the tool calls from the
@@ -3069,10 +3070,11 @@ Gate tests: recipes (core) and fresh-card-recipes-wiring, "4.7.0 (S5k)", "4.7.1 
 
 **Fork result.** Since Claude Code 2.1.287 `$.model.fork` resolves to `{ isAnswered: true, text, usage }` or
 `{ isAnswered: false, reason }`, with `reason` one of `nothing-to-fork`, `api-error` (with `status` and `error`),
-`empty-reply`, `aborted`. Before it was `{ text, usage } | null`. The host adapter (`forkReply`, `core/task-card.ts`) turns
-both into a reply or "no reply with a reason" (`null` for the old `null`). On no reply the card refresh gives its step back
-(the next tool call retries) and logs `task_card.refresh=no_reply reason=<reason>`. A reply that is not a card keeps the step
-spent and logs `unparsed`, as before. `task_card.refresh=error` is left for a throw.
+`empty-reply`, `aborted`; the typings give the last three a `usage` too. Before it was `{ text, usage } | null`. The
+host adapter (`forkReply`, `core/task-card.ts`) turns both into a reply or "no reply with a reason" (`null` for the old
+`null`). On no reply the card refresh gives its step back (the next tool call retries) and logs
+`task_card.refresh=no_reply reason=<reason>`. A reply that is not a card keeps the step spent and logs `unparsed`, as
+before. `task_card.refresh=error` is left for a throw.
 
 **`claude plugin validate`.** It reports "gating hook without .catch" for our hooks. This is intended: a failed hook
 fails open to native behaviour, so there is nothing to catch. Gate tests: task-card, "4.7.1: the $.model.fork result shape".
@@ -3604,6 +3606,21 @@ line `exo-compact: auto-compact settings left alone: "<plugin>" runs first and s
 (<events>), ...` and exit 0, so the next session start after the fix applies the settings. Without `--cwd` (the
 installers, which run outside a session and before any skip line can exist) nothing is scanned. Gates: bypass,
 auto-compact.
+
+### S5z: the card refresh logs the fork's usage (unreleased)
+
+Until now `forkReply` (S5l) kept the fork's text and dropped its `usage`, so no log showed whether a card refresh read the
+session's context from the prompt cache or paid for it afresh.
+
+`forkReply` keeps the `usage` when it holds the four counts of the hook typings' `ModelUsage` (`input_tokens`,
+`output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`) as finite numbers, in the new result shape and
+in the old `{ text, usage }` alike, and the `written`, `unparsed` and `no_reply` lines end with them:
+`task_card.refresh=written size=<n> in=<n> cache_read=<n> cache_write=<n> out=<n>`. The fork repeats the main thread's last
+request, so `cache_read` near zero is a fork that paid for the whole context (the cache entry lapsed, or the model changed
+since it was made). A result without such a usage (`nothing-to-fork`, the old `null`, a usage in another shape) logs the
+line without the four fields, as before; `error` never has them. The keys follow S5m: none contains "token". The shape is
+taken from the typings Claude Code 2.1.292 writes, not yet from a live run. Gate tests: task-card, "the fork usage reaches
+the log".
 
 ### 4.9.2: pinned vectors runtime and Windows pipe name
 

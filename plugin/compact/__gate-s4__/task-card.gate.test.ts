@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { register } from '../compact.js';
 import { estimateTokens, serializedTokens } from '../core/budgets.js';
 import { BRIEF_CHECK_FILE } from '../core/brief-check.js';
-import { CARD_TOTAL_BUDGET_TOKENS, TASK_CARD_BRIEF_FILE, TASK_CARD_FILE, TASK_CARD_STATE_FILE, cardAcceptance, cardRefreshDue, parseCardReply, parseTaskCardState, renderCardPrompt, renderCardSection } from '../core/task-card.js';
+import { CARD_TOTAL_BUDGET_TOKENS, TASK_CARD_BRIEF_FILE, TASK_CARD_FILE, TASK_CARD_STATE_FILE, cardAcceptance, cardRefreshDue, forkReply, parseCardReply, parseTaskCardState, renderCardPrompt, renderCardSection } from '../core/task-card.js';
 import { sha256 } from '../host/sha256.js';
 import { assistantText, fakeHost, humanPrompt, withStrippedRuntimeGlobals, LEGACY_OPTIONS } from './fixtures/helpers.js';
 import type { SessionMessage } from '../core/types.js';
@@ -297,6 +297,51 @@ describe('3.47.0 (S4zu) task card refresh', () => {
       const h = await refreshWith(async () => ({ isAnswered: true, text: 'no card here', usage: {} }));
       expect(parseTaskCardState(h.files.get(statePath))).not.toEqual(parseTaskCardState(before));
       expect(h.logs.some((line) => line.startsWith('task_card.refresh=unparsed'))).toBe(true);
+    });
+  });
+
+  describe('the fork usage reaches the log', () => {
+    const warm = { input_tokens: 412, output_tokens: 903, cache_read_input_tokens: 48_210, cache_creation_input_tokens: 655 };
+    const cold = { input_tokens: 49_277, output_tokens: 903, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+    const refreshWith = async (fork: () => Promise<unknown>) => {
+      const h = host({ tokens: 50_000 });
+      h.model.fork = (async () => fork()) as never;
+      await handlers()['classic.PostToolUse']!(h, toolDone, pass);
+      await settle();
+      return h;
+    };
+
+    it('forkReply keeps the four counts beside the text', () => {
+      expect(forkReply({ isAnswered: true, text: CARD, usage: warm })).toEqual({ text: CARD, usage: warm });
+    });
+    it('forkReply keeps them for the old shape and for a request that gave no text', () => {
+      expect(forkReply({ text: CARD, usage: warm })).toEqual({ text: CARD, usage: warm });
+      expect(forkReply({ isAnswered: false, reason: 'empty-reply', usage: cold })).toEqual({ reason: 'empty-reply', usage: cold });
+    });
+    it('forkReply drops a usage that is not four numbers, and extra fields of one that is', () => {
+      for (const usage of [undefined, null, {}, 'none', { ...warm, cache_read_input_tokens: '48210' }, { ...warm, output_tokens: Number.NaN }, { input_tokens: 1 }]) {
+        expect(forkReply({ isAnswered: true, text: CARD, usage })).toEqual({ text: CARD });
+      }
+      expect(forkReply({ isAnswered: true, text: CARD, usage: { ...warm, effort: 'low' } })).toEqual({ text: CARD, usage: warm });
+      expect(forkReply({ isAnswered: false, reason: 'nothing-to-fork' })).toEqual({ reason: 'nothing-to-fork' });
+    });
+    it('a written card logs what the fork read from the cache and what it paid for afresh', async () => {
+      const h = await refreshWith(async () => ({ isAnswered: true, text: CARD, usage: warm }));
+      expect(h.logs.some((line) => /^task_card\.refresh=written size=\d+ in=412 cache_read=48210 cache_write=655 out=903$/.test(line))).toBe(true);
+    });
+    it('a fork that missed the cache shows as cache_read=0', async () => {
+      const h = await refreshWith(async () => ({ isAnswered: true, text: CARD, usage: cold }));
+      expect(h.logs.some((line) => /^task_card\.refresh=written size=\d+ in=49277 cache_read=0 cache_write=0 out=903$/.test(line))).toBe(true);
+    });
+    it('a reply that is not a card and a request with no text log their usage too', async () => {
+      const unparsed = await refreshWith(async () => ({ isAnswered: true, text: 'no card here', usage: warm }));
+      expect(unparsed.logs).toContain('task_card.refresh=unparsed size=0 in=412 cache_read=48210 cache_write=655 out=903');
+      const empty = await refreshWith(async () => ({ isAnswered: false, reason: 'empty-reply', usage: cold }));
+      expect(empty.logs).toContain('task_card.refresh=no_reply reason=empty-reply in=49277 cache_read=0 cache_write=0 out=903');
+    });
+    it('no usage, no extra fields: the line is the one from before', async () => {
+      const h = await refreshWith(async () => ({ isAnswered: true, text: CARD, usage: {} }));
+      expect(h.logs.some((line) => /^task_card\.refresh=written size=\d+$/.test(line))).toBe(true);
     });
   });
 
