@@ -2,6 +2,21 @@
 
 Notable changes per version. `plugin/compact/CONTRACT.md` has the full behavioural rules, one section per version.
 
+## 4.11.0 - 2026-11-30
+
+- The task card refresh logs what its background fork used (S5z). Its result line gets four fields,
+  `task_card.refresh=written size=812 in=412 cache_read=48210 cache_write=655 out=903`, and the `unparsed` and
+  `no_reply` lines get them too when a request was made. `cache_read` near zero is a refresh that did not read the
+  session from the prompt cache and paid for the whole context. Without a usage from the host the lines are as before,
+  and the `error` line never has the fields. The counts are read as the typings Claude Code 2.1.292 writes give them,
+  not yet confirmed in a live session.
+- `prompt.submit` acts only on a prompt a person typed. Claude Code also runs it for Code Mode script output and Poll,
+  scheduled tasks, `/loop` wakeups and subagent reports, and a long one could be saved as a task brief, cut the
+  session, adopt rules files, request labels or get push context. Skipped now: a `source` of `poll_event`, `sdk`,
+  `system`, `loop_wakeup` or `schedule_wakeup`, an `origin.kind` other than `composer` or `bridge`, and
+  `isMeta: true`. A prompt with neither signal counts as typed (Claude Code 2.1.327 omits `source` on typed prompts),
+  and the hook never blocks a prompt on this verdict.
+
 ## 4.10.2 - 2026-10-29
 
 - `setup.cjs doctor` reads a settings file, `installed_plugins.json` or `known_marketplaces.json` saved with a UTF-8
