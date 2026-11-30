@@ -268,11 +268,14 @@ export function renderCardCheckReason(acceptance: string, cardPath: string, brie
 /** 4.7.1 (S5l): what the card refresh gets from the fork: the reply text, or no reply and why (`null` when the host did not say). */
 export type ForkReply = ({ text: string } | { reason: string | null }) & { usage?: ForkUsage };
 
-/** What the fork's request cost, in the API's spelling (Claude Code's `ModelUsage`); present on every arm where a request was made. */
+/**
+ * What the fork's request cost: `ModelUsage` of Claude Code's hook typings, which keeps the API's snake_case (the Agent SDK's
+ * type of that name is camelCase and is not what a hook gets). Present on every arm where a request was made.
+ */
 export type ForkUsage = { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number };
 
 /**
- * `$.model.fork` is `{ isAnswered: true, text, usage }` or `{ isAnswered: false, reason }` since Claude Code 2.1.287 and was
+ * `$.model.fork` is `{ isAnswered: true, text, usage }` or `{ isAnswered: false, reason, usage? }` since Claude Code 2.1.287 and was
  * `{ text, usage } | null` before. Both shapes end up as a reply or as no reply with a reason; anything else is no reply.
  * The usage is kept when it holds all four counts.
  */
