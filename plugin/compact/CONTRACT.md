@@ -3607,7 +3607,7 @@ line `exo-compact: auto-compact settings left alone: "<plugin>" runs first and s
 installers, which run outside a session and before any skip line can exist) nothing is scanned. Gates: bypass,
 auto-compact.
 
-### S5z: the card refresh logs the fork's usage (unreleased)
+### S5z: the card refresh logs the fork's usage (4.11.0)
 
 Until now `forkReply` (S5l) kept the fork's text and dropped its `usage`, so no log showed whether a card refresh read the
 session's context from the prompt cache or paid for it afresh.
