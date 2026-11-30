@@ -33,7 +33,7 @@ import type { FlagHost } from './host/capture-flag.js';
 import { captureBeforeNext } from './host/capture-order.js';
 import { getJevEndpoint, makeJevAsk, parseDenseJevResponse, parseJevResponse } from './host/jev-client.js';
 import { sha256 } from './host/sha256.js';
-import { forkReply, type ForkReply, CARD_CUT_SHARE, CARD_TASK_SHARE, CARD_TOTAL_BUDGET_TOKENS, cardBudgets, stretchForTail, TASK_CARD_FILE, TASK_CARD_MAX_TOKENS, TASK_CARD_STATE_FILE, TASK_CARD_BRIEF_FILE, TASK_CARD_HORIZON_FILE, cardAcceptance, cardRefreshDue, parseCardReply, parseTaskCardState, renderCardCheckReason, renderCardPrompt, renderCardSection } from './core/task-card.js';
+import { forkReply, forkUsageLog, type ForkReply, CARD_CUT_SHARE, CARD_TASK_SHARE, CARD_TOTAL_BUDGET_TOKENS, cardBudgets, stretchForTail, TASK_CARD_FILE, TASK_CARD_MAX_TOKENS, TASK_CARD_STATE_FILE, TASK_CARD_BRIEF_FILE, TASK_CARD_HORIZON_FILE, cardAcceptance, cardRefreshDue, parseCardReply, parseTaskCardState, renderCardCheckReason, renderCardPrompt, renderCardSection } from './core/task-card.js';
 import { parseRuleCheck, parseRuleSkip, ruleSkipWarning, parseSeenRules, renderRuleCheckReason, renderSeenRules, RULE_CHECK_SEEN_FILE, RULE_CHECK_TIMEOUT_MS, rulesToBlock } from './core/rule-check.js';
 import { BRIEF_CHECK_ARMED, BRIEF_CHECK_DONE, BRIEF_CHECK_EMPTY, BRIEF_CHECK_FILE, BRIEF_CHECK_TIMEOUT_MS, parseBriefCheck, renderBriefCheckReason } from './core/brief-check.js';
 import { SESSION_PUSH_FILE, SESSION_PUSH_POINTER, SESSION_PUSH_SERVER_DEADLINE_MARGIN_MS, SESSION_PUSH_SERVER_TIMEOUT_MS, SESSION_PUSH_TIMEOUT_MS, parsePushPointer, parseSessionPush, renderSessionPush, type SessionPushFound } from './core/session-push.js';
@@ -1995,7 +1995,7 @@ async function refreshTaskCard(host: TaskCardHost): Promise<void> {
               await host.write(`${baseDir}/${TASK_CARD_HORIZON_FILE}`, horizonId === undefined ? '{}' : JSON.stringify({ toolUseId: horizonId, ...(at === undefined ? {} : { at }), tokens }));
             } catch { host.log('task_card.horizon=error'); }
           } else if (!('text' in reply)) await giveBack();
-          host.log('text' in reply ? `task_card.refresh=${card ? 'written' : 'unparsed'} size=${card ? estimateTokens(card) : 0}` : `task_card.refresh=no_reply reason=${reply.reason}`);
+          host.log(`${'text' in reply ? `task_card.refresh=${card ? 'written' : 'unparsed'} size=${card ? estimateTokens(card) : 0}` : `task_card.refresh=no_reply reason=${reply.reason}`}${forkUsageLog(reply.usage)}`);
         })
         .catch(async () => { await giveBack(); host.log('task_card.refresh=error'); })
         .finally(() => { cardRefreshing.delete(sessionId); });

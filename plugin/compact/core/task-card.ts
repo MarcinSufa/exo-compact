@@ -266,15 +266,34 @@ export function renderCardCheckReason(acceptance: string, cardPath: string, brie
 }
 
 /** 4.7.1 (S5l): what the card refresh gets from the fork: the reply text, or no reply and why (`null` when the host did not say). */
-export type ForkReply = { text: string } | { reason: string | null };
+export type ForkReply = ({ text: string } | { reason: string | null }) & { usage?: ForkUsage };
+
+/** What the fork's request cost, in the API's spelling (Claude Code's `ModelUsage`); present on every arm where a request was made. */
+export type ForkUsage = { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number };
 
 /**
  * `$.model.fork` is `{ isAnswered: true, text, usage }` or `{ isAnswered: false, reason }` since Claude Code 2.1.287 and was
  * `{ text, usage } | null` before. Both shapes end up as a reply or as no reply with a reason; anything else is no reply.
+ * The usage is kept when it holds all four counts.
  */
 export function forkReply(raw: unknown): ForkReply {
   if (raw === null || typeof raw !== 'object') return { reason: null };
-  const { isAnswered, text, reason } = raw as { isAnswered?: unknown; text?: unknown; reason?: unknown };
-  if (isAnswered !== false && typeof text === 'string') return { text };
-  return { reason: typeof reason === 'string' ? reason : null };
+  const { isAnswered, text, reason, usage: rawUsage } = raw as { isAnswered?: unknown; text?: unknown; reason?: unknown; usage?: unknown };
+  const reply = isAnswered !== false && typeof text === 'string' ? { text } : { reason: typeof reason === 'string' ? reason : null };
+  const usage = forkUsage(rawUsage);
+  return usage ? { ...reply, usage } : reply;
+}
+
+function forkUsage(raw: unknown): ForkUsage | undefined {
+  const { input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens } = (raw ?? {}) as Partial<Record<keyof ForkUsage, unknown>>;
+  const counts = { input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens };
+  return Object.values(counts).every((count) => typeof count === 'number' && Number.isFinite(count)) ? (counts as ForkUsage) : undefined;
+}
+
+/**
+ * The usage as log fields, or nothing without one. The fork repeats the main thread's last request, so `cache_read` near
+ * zero means it paid for the whole context: the cache entry had lapsed, or the model changed. No key holds "token" (S5m).
+ */
+export function forkUsageLog(usage: ForkUsage | undefined): string {
+  return usage ? ` in=${usage.input_tokens} cache_read=${usage.cache_read_input_tokens} cache_write=${usage.cache_creation_input_tokens} out=${usage.output_tokens}` : '';
 }
