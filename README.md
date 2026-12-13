@@ -20,14 +20,17 @@
   Keep one session working for days.
 </p>
 
-<p align="center">
-  <a href="#install">Install</a> ·
-  <a href="#how-it-compares">Comparison</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#results">Results</a> ·
-  <a href="#cost-and-privacy">Cost and privacy</a> ·
-  <a href="#faq">FAQ</a>
-</p>
+## Install
+
+Two commands inside Claude Code, then restart it. You need Claude Code 2.1.278 or newer and Node.js 22.15 or newer.
+
+```
+/plugin marketplace add MarcinSufa/exo-compact
+/plugin install exo-compact@exo-compact
+```
+
+No API key, no build, no flag. It also sets Claude Code's auto-compact window to 200000 tokens and says so in one line.
+Updating, released versions only, Windows, opting out: [Install details](#install-details).
 
 <table align="center">
   <tr>
@@ -49,91 +52,15 @@
   </tr>
 </table>
 
-## Install
-
-Two commands inside Claude Code. You need Claude Code 2.1.278 or newer and Node.js 22.15 or newer.
-
-```
-/plugin marketplace add MarcinSufa/exo-compact
-/plugin install exo-compact@exo-compact
-```
-
-The marketplace also lists `exovault-s4-trigger`, an optional, experimental soft-trigger companion;
-the install above installs only `exo-compact`.
-
-Restart Claude Code, and the next time the context fills, exo-compact handles it. Installed means
-enabled, in every project, with session search on. There is nothing to build, no `npm install` and
-no flag to set. `claude -p` and SDK runs stay on native compaction. If your Node.js or Claude Code
-is too old, the session says so in one line and leaves compaction to Claude Code.
-
-**It sets Claude Code's auto-compact window to 200000 tokens.** exo-compact runs only when Claude Code
-auto-compacts, and on a 1M model that is when 1,000,000 tokens fill. At the first session start the plugin
-writes `"autoCompactWindow": 200000` (what the results below ran with) to `~/.claude/settings.json`,
-turns auto-compact on if it is off, and says so in one line. The installer script asks both questions first.
-Change either with `/plugin configure exo-compact` (`autoCompactWindow`, 0 leaves your setting alone;
-`autoCompact`); a value you later set by hand stays.
-
-**No API key is needed.** One extra is optional and off by default: the Jev rule check, which
-checks each reply against your rules through TypeSafe's Jev API and needs a TypeSafe API key.
-See [Do I need a Jev API key?](#faq)
-
-**To update**, run these inside Claude Code, then restart it:
-
-```
-/plugin marketplace update exo-compact
-/plugin update exo-compact@exo-compact
-```
-
-Installing and updating this way both follow `main`, so you get each change as soon as it is merged. **To stay on released versions**,
-use the installer script below instead: it installs the tag of the latest release.
-
-<details>
-<summary><b>Installer script (latest release), Windows, one project only, opting out</b></summary>
-
-<br>
-
-**The installer script** is the alternative. It installs the tag of the latest release rather than `main`, and
-keeps a clone in `~/.exo-compact`, which the launcher, `tools/status.mjs` and `setup.cjs` use. Run the same command
-again to update to a newer release.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/MarcinSufa/exo-compact/main/install.sh | bash
-```
-
-**On Windows**, in PowerShell (not tested on a real Windows machine yet):
-
-```powershell
-irm https://raw.githubusercontent.com/MarcinSufa/exo-compact/main/install.ps1 | iex
-```
-
-**To keep it out of one project**, put an opt-out file in that project
-(`node <plugin>/setup.cjs optout <dir>` does the same):
-
-```bash
-mkdir -p .exovault && touch .exovault/s4-compact-off
-```
-
-```powershell
-New-Item -ItemType File -Force .exovault/s4-compact-off | Out-Null
-```
-
-**To use it in one project only**, turn it off in your home directory and on in the project.
-`setup.cjs disable ~` and `setup.cjs enable <dir>` do the same:
-
-```bash
-mkdir -p ~/.exovault && touch ~/.exovault/s4-compact-off                 # off everywhere
-cd ~/work/my-project && mkdir -p .exovault && touch .exovault/s4-compact-active   # on here
-```
-
-```powershell
-New-Item -ItemType File -Force "$HOME/.exovault/s4-compact-off" | Out-Null      # off everywhere
-cd ~/work/my-project; New-Item -ItemType File -Force .exovault/s4-compact-active | Out-Null   # on here
-```
-
-[docs/install.md](docs/install.md) covers the manual install, the launcher that needs no install,
-scripted runs and uninstalling.
-
-</details>
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#how-it-compares">Comparison</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#results">Results</a> ·
+  <a href="#cost-and-privacy">Cost and privacy</a> ·
+  <a href="#install-details">Install details</a> ·
+  <a href="#faq">FAQ</a>
+</p>
 
 ## See it in a real session
 
@@ -391,6 +318,87 @@ Active hours leave idle time out.
 
 These numbers come from one person's projects. [docs/benchmarks.md](docs/benchmarks.md) has the
 method, every measurement and the weak spots, including the ones that do not flatter the plugin.
+
+## Install details
+
+The two commands are in [Install](#install) at the top. This section has what they change and the other ways to install.
+
+The marketplace also lists `exovault-s4-trigger`, an optional, experimental soft-trigger companion;
+the install above installs only `exo-compact`.
+
+Restart Claude Code, and the next time the context fills, exo-compact handles it. Installed means
+enabled, in every project, with session search on. There is nothing to build, no `npm install` and
+no flag to set. `claude -p` and SDK runs stay on native compaction. If your Node.js or Claude Code
+is too old, the session says so in one line and leaves compaction to Claude Code.
+
+**It sets Claude Code's auto-compact window to 200000 tokens.** exo-compact runs only when Claude Code
+auto-compacts, and on a 1M model that is when 1,000,000 tokens fill. At the first session start the plugin
+writes `"autoCompactWindow": 200000` (what the results below ran with) to `~/.claude/settings.json`,
+turns auto-compact on if it is off, and says so in one line. The installer script asks both questions first.
+Change either with `/plugin configure exo-compact` (`autoCompactWindow`, 0 leaves your setting alone;
+`autoCompact`); a value you later set by hand stays.
+
+**No API key is needed.** One extra is optional and off by default: the Jev rule check, which
+checks each reply against your rules through TypeSafe's Jev API and needs a TypeSafe API key.
+See [Do I need a Jev API key?](#faq)
+
+**To update**, run these inside Claude Code, then restart it:
+
+```
+/plugin marketplace update exo-compact
+/plugin update exo-compact@exo-compact
+```
+
+Installing and updating this way both follow `main`, so you get each change as soon as it is merged. **To stay on released versions**,
+use the installer script below instead: it installs the tag of the latest release.
+
+<details>
+<summary><b>Installer script (latest release), Windows, one project only, opting out</b></summary>
+
+<br>
+
+**The installer script** is the alternative. It installs the tag of the latest release rather than `main`, and
+keeps a clone in `~/.exo-compact`, which the launcher, `tools/status.mjs` and `setup.cjs` use. Run the same command
+again to update to a newer release.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MarcinSufa/exo-compact/main/install.sh | bash
+```
+
+**On Windows**, in PowerShell (not tested on a real Windows machine yet):
+
+```powershell
+irm https://raw.githubusercontent.com/MarcinSufa/exo-compact/main/install.ps1 | iex
+```
+
+**To keep it out of one project**, put an opt-out file in that project
+(`node <plugin>/setup.cjs optout <dir>` does the same):
+
+```bash
+mkdir -p .exovault && touch .exovault/s4-compact-off
+```
+
+```powershell
+New-Item -ItemType File -Force .exovault/s4-compact-off | Out-Null
+```
+
+**To use it in one project only**, turn it off in your home directory and on in the project.
+`setup.cjs disable ~` and `setup.cjs enable <dir>` do the same:
+
+```bash
+mkdir -p ~/.exovault && touch ~/.exovault/s4-compact-off                 # off everywhere
+cd ~/work/my-project && mkdir -p .exovault && touch .exovault/s4-compact-active   # on here
+```
+
+```powershell
+New-Item -ItemType File -Force "$HOME/.exovault/s4-compact-off" | Out-Null      # off everywhere
+cd ~/work/my-project; New-Item -ItemType File -Force .exovault/s4-compact-active | Out-Null   # on here
+```
+
+[docs/install.md](docs/install.md) covers the manual install, the launcher that needs no install,
+scripted runs and uninstalling.
+
+</details>
 
 ## Cost and privacy
 
