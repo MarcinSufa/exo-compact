@@ -2247,8 +2247,8 @@ never called `search_session`, and the night gate failed the brief's size caps a
 
 With `recallEnabled` and `taskBriefs` (default true), `prompt.submit` passes any request whose `briefText`
 (`core/history.ts`: harness blocks dropped, paste bodies and line breaks kept; a subagent hand-back, text opening
-with `<agent-message ...>` and `[Subagent hand-back]` or an origin with `handback: true`, is never a brief, since
-unreleased) has at least `BRIEF_MIN_CHARS`
+with `<agent-message ...>` and `[Subagent hand-back]`, is dropped by `briefText` (since 4.8.0); `prompt.submit` skips
+`origin.kind: 'peer'` (4.11.0)) has at least `BRIEF_MIN_CHARS`
 (2,500) characters to `recall/brief.mjs save` on stdin, not awaited. It writes `<id>.md` (id = first 12 hex of
 sha256 of the text, 0600) and `briefs.json` under `~/.claude/exovault/recall/<sha256(session)>/briefs/`, then
 starts one detached `claude -p` (`briefDigestModel`, default `sonnet`, effort low, no tools, no MCP, no setting
@@ -3621,6 +3621,19 @@ since it was made). A result without such a usage (`nothing-to-fork`, the old `n
 line without the four fields, as before; `error` never has them. The keys follow S5m: none contains "token". The shape is
 taken from the typings Claude Code 2.1.292 writes, not yet from a live run. Gate tests: task-card, "the fork usage reaches
 the log".
+
+### Prompt-source guard: prompt.submit skips prompts not typed by a person (4.11.0)
+
+`core/prompt-source.ts` treats `isMeta: true`, `source` equal to `poll_event`, `sdk`, `system`, `loop_wakeup` or
+`schedule_wakeup`, and a non-empty `origin.kind` other than `composer` or `bridge` as non-user signals. `origin` may
+be an object or a string. `origin.handback` alone is not a signal. Everything else counts as typed, including missing
+or unrecognised values: the guard fails open because Claude Code 2.1.327 omits `source` on typed prompts.
+
+`prompt.submit` uses that verdict to gate brief capture, cutting on a new brief, rules-file adoption, labels, and brief
+or session push context. The verdict never blocks or drops a prompt. The guard is vendored from
+`MarcinSufa/skills/hooks/lib/is-real-user-prompt.mjs`; edit there first.
+
+Gate test: `plugin/compact/__gate-s4__/prompt-source.gate.test.ts`.
 
 ### 4.9.2: pinned vectors runtime and Windows pipe name
 
