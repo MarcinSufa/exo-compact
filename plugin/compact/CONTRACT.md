@@ -3649,9 +3649,11 @@ trim map lines first.
 The existing tail shrink runs next. If the seed still does not fit, `applyConstraintOverflow` runs again at a budget
 based on the section's current size, minus the remaining overrun and a 50-token margin, never below
 `CONSTRAINTS_MIN_BUDGET_TOKENS` (500). If the floor is above the current section size, or the computed budget is not
-below that size, the trim is skipped without a shrink notice. It folds the oldest constraints into the existing
-`[N older constraints omitted; full text in the transcript]` line and leaves the newest constraints verbatim when they
-fit the floor. A single constraint over 500 tokens can fold everything into the omitted line. The notice is
+below that size, the trim is skipped without a shrink notice. The real token estimate (`estimateTokens`) is a ratio over
+the whole seed text, so a fold sized on the section alone can leave the seed over its budget: while it is, the fold
+repeats from the new overrun, at most three times, the third at the floor, with one notice per fold. It folds the
+oldest constraints into the existing `[N older constraints omitted; full text in the transcript]` line and leaves the
+newest constraints verbatim when they fit the floor. A single constraint over 500 tokens can fold everything into the omitted line. The notice is
 `seed.constraints_shrunk=<budget> seed.constraints_omitted=<N>`. Adopted rules keep the budget already chosen by their
 earlier shrink step. After the shrink chain, an IDs section is left out only when it would push an otherwise fitting seed
 over budget (`seed.ids_dropped_for_budget=1`).

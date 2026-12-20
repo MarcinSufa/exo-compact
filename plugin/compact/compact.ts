@@ -1397,18 +1397,17 @@ export const register: Register = (on: On, options: PluginOptions) => {
             }
           }
           // 4.11.0 (S5z): only after the tail step, fold older constraints while keeping the newest rules verbatim.
-          if (cardOn && !checkBudget(rendered.tokens, tailTokensForBudget, budgets).ok) {
+          // The real token estimate is a whole-text ratio, so a fold sized on the section alone can leave the seed over:
+          // fold again from the new overrun, the third time down to the floor.
+          for (let attempt = 0; cardOn && attempt < 3 && !checkBudget(rendered.tokens, tailTokensForBudget, budgets).ok; attempt += 1) {
             const over = Math.max(rendered.tokens - seedBudgetTokens, rendered.tokens + tailTokensForBudget - budgets.total, 0);
             const currentConstraintsTokens = countTokens(renderConstraintsSection(constraintsOverflow.rendered));
-            if (currentConstraintsTokens >= CONSTRAINTS_MIN_BUDGET_TOKENS) {
-              const constraintsBudgetTokens = Math.max(CONSTRAINTS_MIN_BUDGET_TOKENS, currentConstraintsTokens - over - 50);
-              if (constraintsBudgetTokens < currentConstraintsTokens) {
-                constraintsOverflow = applyConstraintOverflow(constraints, countTokens, sha256, constraintsBudgetTokens);
-                seedSections = { ...seedSections, constraints: constraintsAt(adoptedBudgetUsed) };
-                rendered = renderSeed(seedSections, tail.omittedCount, seedBudgetTokens, countTokens);
-                notice(`seed.constraints_shrunk=${constraintsBudgetTokens} seed.constraints_omitted=${constraintsOverflow.overflowCount}`);
-              }
-            }
+            const constraintsBudgetTokens = attempt === 2 ? CONSTRAINTS_MIN_BUDGET_TOKENS : Math.max(CONSTRAINTS_MIN_BUDGET_TOKENS, currentConstraintsTokens - over - 50);
+            if (constraintsBudgetTokens >= currentConstraintsTokens) break;
+            constraintsOverflow = applyConstraintOverflow(constraints, countTokens, sha256, constraintsBudgetTokens);
+            seedSections = { ...seedSections, constraints: constraintsAt(adoptedBudgetUsed) };
+            rendered = renderSeed(seedSections, tail.omittedCount, seedBudgetTokens, countTokens);
+            notice(`seed.constraints_shrunk=${constraintsBudgetTokens} seed.constraints_omitted=${constraintsOverflow.overflowCount}`);
           }
           if (recipesOn) notice(`seed.recipes=${recipesBody ? recipesBody.split('\n').filter((line) => line.startsWith('- ')).length : 0} seed.recipes_size=${recipesBody ? countTokens(recipesBody) : 0}`);
           notice(`seed.since_card=${sinceListed} seed.since_card_size=${sinceCardBody ? countTokens(sinceCardBody) : 0} seed.since_card_horizon=${sinceHorizon}`);

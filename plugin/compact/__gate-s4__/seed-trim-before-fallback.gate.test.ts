@@ -3,7 +3,7 @@ import { register } from '../compact.js';
 import { renderAdoptedFiles } from '../core/adopted.js';
 import { BRIEF_MIN_TAIL_SHARE } from '../core/briefs.js';
 import { applyConstraintOverflow, CONSTRAINTS_MIN_BUDGET_TOKENS, extractConstraints, renderConstraintsSection } from '../core/constraints.js';
-import { SESSION_MAP_BUDGET_TOKENS, serializedTokens, tailSpillTokens } from '../core/budgets.js';
+import { estimateTokens, SESSION_MAP_BUDGET_TOKENS, serializedTokens, tailSpillTokens } from '../core/budgets.js';
 import { TASK_CARD_FILE } from '../core/task-card.js';
 import { renderSessionMap } from '../core/session-map.js';
 import { fakeHost, humanPrompt, assistantText, assistantCall, toolResultsMessage, withStrippedRuntimeGlobals, sha256, countTokens, LEGACY_OPTIONS } from './fixtures/helpers.js';
@@ -74,6 +74,7 @@ interface CutOptions {
   adoptedRules?: string;
   idBeforePriorContext?: boolean;
   shortIdReference?: boolean;
+  realTokenCount?: boolean;
 }
 
 const ADOPTED_PATH = '/project/house-rules.md';
@@ -89,7 +90,7 @@ function keyFacts(count: number): string {
   })).join('\n');
 }
 
-async function cut({ taskCard = true, constraintCount = 0, constraintBodyChars, mapCount = 0, cardTotal = 8000, totalBudget = 13000, lastPromptTokens = 3000, instructions, fullId = false, sessionMap = true, priorContextTokens = 0, oldContextTokens = 0, omittedMessages = 0, tailTool = false, keyFactCount = 0, denseNotes = true, adoptedRules, idBeforePriorContext = false, shortIdReference = false }: CutOptions = {}) {
+async function cut({ taskCard = true, constraintCount = 0, constraintBodyChars, mapCount = 0, cardTotal = 8000, totalBudget = 13000, lastPromptTokens = 3000, instructions, fullId = false, sessionMap = true, priorContextTokens = 0, oldContextTokens = 0, omittedMessages = 0, tailTool = false, keyFactCount = 0, denseNotes = true, adoptedRules, idBeforePriorContext = false, shortIdReference = false, realTokenCount = false }: CutOptions = {}) {
   const files = new Map<string, string>([[FLAG, '1']]);
   if (taskCard) files.set(`${CAPTURE}/${TASK_CARD_FILE}`, CARD);
   if (constraintCount) files.set(`${CAPTURE}/segment-000001.json`, oldConstraints(constraintCount, constraintBodyChars, shortIdReference));
@@ -123,7 +124,7 @@ async function cut({ taskCard = true, constraintCount = 0, constraintBodyChars, 
     ...LEGACY_OPTIONS,
     denseNotes,
     recallEnabled: true,
-    realTokenCount: false,
+    realTokenCount,
     workState: false,
     currentValues: false,
     recipes: false,
@@ -466,5 +467,29 @@ describe('4.11.0 (S5z): a card cut trims the map and oldest constraints before f
     expect(withId.next).not.toHaveBeenCalled();
     expect(withId.lines.join('\n')).toContain('seed.ids_dropped_for_budget=1');
     expect(withId.seed).not.toContain('## IDs (short = full)');
+  });
+
+  it('folds constraints again when one fold leaves a real-count seed over its budget', async () => {
+    const { lines, next, seed } = await cut({
+      realTokenCount: true,
+      constraintCount: 80,
+      cardTotal: 8000,
+      lastPromptTokens: 3000,
+      sessionMap: false,
+      oldContextTokens: 15000,
+      instructions: `Keep instructions. ${'abc1 '.repeat(1450)}`,
+    });
+    const log = lines.join('\n');
+    const folds = [...log.matchAll(/seed\.constraints_shrunk=(\d+)/g)].map((match) => Number(match[1]));
+    const seedBudget = Number(log.match(/seed\.budget_split seed=(\d+)/)?.[1]);
+    expect(log).toContain('seed.budget_count=real');
+    expect(log).not.toContain('seed.tail_shrunk_for_seed=');
+    expect(folds[0]).toBeGreaterThan(CONSTRAINTS_MIN_BUDGET_TOKENS);
+    expect(folds.length).toBeGreaterThan(1);
+    expect(folds.at(-1)).toBeLessThan(folds[0]);
+    expect(log).not.toContain('seed.budget_over');
+    expect(estimateTokens(seed)).toBeLessThanOrEqual(seedBudget);
+    expect(log).not.toContain('compact.fallback=');
+    expect(next).not.toHaveBeenCalled();
   });
 });
