@@ -3635,6 +3635,40 @@ or session push context. The verdict never blocks or drops a prompt. The guard i
 
 Gate test: `plugin/compact/__gate-s4__/prompt-source.gate.test.ts`.
 
+### S5z: a card cut over its budget trims the session map, then the oldest constraints, before falling back (4.11.0)
+
+The card seed keeps the existing shrink order through adopted rules. The S5z map trim, constraints trim and IDs drop run
+only when `cardOn` is true: a task card is present or the current brief is already in the last prompt. If the seed is
+still over, the session map is re-rendered with its current size minus the overrun and a 50-token margin, down to zero,
+which leaves the section out. A remaining map keeps its newest segment line; when older segments fold, it also keeps the
+pointer line for searching them with the segment filter. `seed.session_map_shrunk=<budget>` records the render budget,
+and `seed.session_map_dropped=1` marks a removed map. A re-render keeps at least the newest segment line and the pointer
+line, and the real token estimate is a ratio over the whole seed text, so one trim can leave the seed over its budget:
+while it is, the trim repeats from the new overrun, at most three times, the third leaving the map out, with one
+`seed.session_map_shrunk` notice per trim. The existing `seed.session_map_size=<tokens>` remains the size before this
+step. The map gives way before the tail by design, so a cut the tail shrink could previously fit may now trim map lines
+first.
+
+The existing tail shrink runs next. If the seed still does not fit, `applyConstraintOverflow` runs again at a budget
+based on the section's current size, minus the remaining overrun and a 50-token margin, never below
+`CONSTRAINTS_MIN_BUDGET_TOKENS` (500). If the floor is above the current section size, or the computed budget is not
+below that size, the trim is skipped without a shrink notice. The real token estimate (`estimateTokens`) is a ratio over
+the whole seed text, so a fold sized on the section alone can leave the seed over its budget: while it is, the fold
+repeats from the new overrun, at most three times, the third at the floor, with one notice per fold. It folds the
+oldest constraints into the existing `[N older constraints omitted; full text in the transcript]` line and leaves the
+newest constraints verbatim when they fit the floor. A single constraint over 500 tokens can fold everything into the omitted line. The notice is
+`seed.constraints_shrunk=<budget> seed.constraints_omitted=<N>`. Adopted rules keep the budget already chosen by their
+earlier shrink step. After the shrink chain, an IDs section is left out only when it would push an otherwise fitting seed
+over budget (`seed.ids_dropped_for_budget=1`, logged together with `seed.ids_expanded=0`).
+
+With `denseNotes: false`, the `keyFacts` section (capped at 1500 tokens by `KEY_FACTS_BUDGET_TOKENS` in
+`core/budgets.ts`) is never shrunk by this chain, so older constraints can fold while key facts stay whole on a card cut.
+This is accepted because the option is legacy and defaults to true.
+
+The final `seed.budget_over` guard remains for content these steps cannot reduce, such as oversized
+`event.instructions`. On ex44, there were 59 budget fallbacks from 2026-10-26 to 2026-11-08; the first 44 had a median
+overrun of 892 tokens (range 1-2,223).
+
 ### 4.9.2: pinned vectors runtime and Windows pipe name
 
 `ensureRuntime` writes `package.json` and `package-lock.json` from `recall/runtime-lock.json` (lockfile v3, root
