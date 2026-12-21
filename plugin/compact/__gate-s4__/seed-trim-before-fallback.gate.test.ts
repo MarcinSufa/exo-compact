@@ -42,6 +42,22 @@ function segments(count: number): SessionSegment[] {
   }));
 }
 
+const WORDS = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet'];
+
+function proseSegments(count: number): SessionSegment[] {
+  return Array.from({ length: count }, (_, index) => ({
+    segment: index,
+    from: '',
+    to: '',
+    asks: [
+      `Review the session map entry named ${WORDS[index % 10]} ${WORDS[Math.floor(index / 10) % 10]} and preserve its newest task and decisions for the next cut.`,
+      `Then explain the ${WORDS[(index + 3) % 10]} decision in plain words for the reviewer.`,
+    ],
+    files: [`src/session-map-${WORDS[index % 10]}.ts`, `src/compact-${WORDS[(index + 1) % 10]}.ts`],
+    commits: [`preserve segment ${WORDS[index % 10]}`],
+  }));
+}
+
 function replaceSectionBody(seed: string, heading: string, body: string): string {
   const headingAt = seed.indexOf(heading);
   if (headingAt < 0) return seed;
@@ -59,6 +75,7 @@ interface CutOptions {
   constraintCount?: number;
   constraintBodyChars?: number;
   mapCount?: number;
+  mapSegments?: SessionSegment[];
   cardTotal?: number;
   totalBudget?: number;
   lastPromptTokens?: number;
@@ -90,12 +107,12 @@ function keyFacts(count: number): string {
   })).join('\n');
 }
 
-async function cut({ taskCard = true, constraintCount = 0, constraintBodyChars, mapCount = 0, cardTotal = 8000, totalBudget = 13000, lastPromptTokens = 3000, instructions, fullId = false, sessionMap = true, priorContextTokens = 0, oldContextTokens = 0, omittedMessages = 0, tailTool = false, keyFactCount = 0, denseNotes = true, adoptedRules, idBeforePriorContext = false, shortIdReference = false, realTokenCount = false }: CutOptions = {}) {
+async function cut({ taskCard = true, constraintCount = 0, constraintBodyChars, mapCount = 0, mapSegments, cardTotal = 8000, totalBudget = 13000, lastPromptTokens = 3000, instructions, fullId = false, sessionMap = true, priorContextTokens = 0, oldContextTokens = 0, omittedMessages = 0, tailTool = false, keyFactCount = 0, denseNotes = true, adoptedRules, idBeforePriorContext = false, shortIdReference = false, realTokenCount = false }: CutOptions = {}) {
   const files = new Map<string, string>([[FLAG, '1']]);
   if (taskCard) files.set(`${CAPTURE}/${TASK_CARD_FILE}`, CARD);
   if (constraintCount) files.set(`${CAPTURE}/segment-000001.json`, oldConstraints(constraintCount, constraintBodyChars, shortIdReference));
   if (keyFactCount) files.set(`${CAPTURE}/segment-000002.json`, keyFacts(keyFactCount));
-  if (mapCount) files.set(TIMELINE, JSON.stringify({ segments: segments(mapCount) }));
+  if (mapSegments || mapCount) files.set(TIMELINE, JSON.stringify({ segments: mapSegments ?? segments(mapCount) }));
   const adoptedEntry = adoptedRules === undefined ? undefined : { path: ADOPTED_PATH, savedPath: `${CAPTURE}/adopted/${sha256(ADOPTED_PATH).slice(0, 12)}.md`, chars: adoptedRules.length, at: ADOPTED_AT };
   if (adoptedEntry) {
     files.set(`${CAPTURE}/adopted.json`, JSON.stringify([adoptedEntry]));
@@ -247,8 +264,8 @@ describe('4.11.0 (S5z): a card cut trims the map and oldest constraints before f
     expect(log).toMatch(/seed\.constraints_shrunk=\d+ seed\.constraints_omitted=\d+/);
     expect(seed).toContain('constraint-marker-79');
     expect(seed).toMatch(/\[\d+ older constraints omitted; full text in the transcript\]/);
-    const map = seed.match(/## Session map[^\n]*\n([\s\S]*?)(?=\n\n## |\n\n<\/session-memory>)/)?.[1];
-    if (map) expect(map).toMatch(/S79:|S0-S\d+: \d+ older segments, not listed; search them with the segment filter\./);
+    expect(log).toContain('seed.session_map_dropped=1');
+    expect(seed).not.toContain('## Session map');
   });
 
   it('partially shrinks the map and keeps its newest segment line', async () => {
@@ -448,10 +465,11 @@ describe('4.11.0 (S5z): a card cut trims the map and oldest constraints before f
   });
 
   it('drops IDs when they alone push a fitting seed over its budget', async () => {
-    const seedBudget = 1562;
     const calibration = { cardTotal: 2500, lastPromptTokens: 937, sessionMap: false, priorContextTokens: 2500, tailTool: true };
     const instructionsAt = (repeats: number) => `Continue task bdbc6713. ${'x '.repeat(repeats)}`;
     const empty = await cut({ ...calibration, instructions: instructionsAt(0), fullId: false });
+    const seedBudget = Number(empty.lines.join('\n').match(/seed\.budget_split seed=(\d+)/)?.[1]);
+    expect(seedBudget).toBeGreaterThan(0);
     let repeats = Math.max(0, (seedBudget - countTokens(empty.seed) - 1) * 2);
     let baseline = await cut({ ...calibration, instructions: instructionsAt(repeats), fullId: false });
     for (let attempt = 0; attempt < 2 && countTokens(baseline.seed) < seedBudget - 2; attempt += 1) {
@@ -466,10 +484,11 @@ describe('4.11.0 (S5z): a card cut trims the map and oldest constraints before f
     expect(withId.lines.join('\n')).not.toContain('compact.fallback=budget');
     expect(withId.next).not.toHaveBeenCalled();
     expect(withId.lines.join('\n')).toContain('seed.ids_dropped_for_budget=1');
+    expect(withId.lines.join('\n')).toContain('seed.ids_expanded=0');
     expect(withId.seed).not.toContain('## IDs (short = full)');
   });
 
-  it('folds constraints again when one fold leaves a real-count seed over its budget', async () => {
+  it('folds constraints a second time, then to the floor, when earlier folds leave a real-count seed over its budget', async () => {
     const { lines, next, seed } = await cut({
       realTokenCount: true,
       constraintCount: 80,
@@ -477,7 +496,7 @@ describe('4.11.0 (S5z): a card cut trims the map and oldest constraints before f
       lastPromptTokens: 3000,
       sessionMap: false,
       oldContextTokens: 15000,
-      instructions: `Keep instructions. ${'abc1 '.repeat(1450)}`,
+      instructions: `Keep instructions. ${'abc1 '.repeat(1420)}`,
     });
     const log = lines.join('\n');
     const folds = [...log.matchAll(/seed\.constraints_shrunk=(\d+)/g)].map((match) => Number(match[1]));
@@ -485,11 +504,81 @@ describe('4.11.0 (S5z): a card cut trims the map and oldest constraints before f
     expect(log).toContain('seed.budget_count=real');
     expect(log).not.toContain('seed.tail_shrunk_for_seed=');
     expect(folds[0]).toBeGreaterThan(CONSTRAINTS_MIN_BUDGET_TOKENS);
-    expect(folds.length).toBeGreaterThan(1);
-    expect(folds.at(-1)).toBeLessThan(folds[0]);
+    expect(folds).toHaveLength(3);
+    expect(folds[1]).toBeLessThan(folds[0]);
+    expect(folds[1]).toBeGreaterThan(CONSTRAINTS_MIN_BUDGET_TOKENS);
+    expect(folds[2]).toBe(CONSTRAINTS_MIN_BUDGET_TOKENS);
     expect(log).not.toContain('seed.budget_over');
     expect(estimateTokens(seed)).toBeLessThanOrEqual(seedBudget);
     expect(log).not.toContain('compact.fallback=');
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it('trims the map again when one trim leaves a real-count seed over its budget', async () => {
+    const { lines, next, seed } = await cut({
+      realTokenCount: true,
+      mapSegments: proseSegments(80),
+      cardTotal: 8000,
+      lastPromptTokens: 3000,
+      oldContextTokens: 15000,
+      instructions: `Keep instructions. ${'abc1 '.repeat(1350)}`,
+    });
+    const log = lines.join('\n');
+    const trims = [...log.matchAll(/seed\.session_map_shrunk=(\d+)/g)].map((match) => Number(match[1]));
+    const seedBudget = Number(log.match(/seed\.budget_split seed=(\d+)/)?.[1]);
+    expect(log).toContain('seed.budget_count=real');
+    expect(trims).toHaveLength(2);
+    expect(trims[1]).toBeGreaterThan(0);
+    expect(trims[1]).toBeLessThan(trims[0]);
+    expect(log).not.toContain('seed.session_map_dropped=1');
+    expect(seed).toContain('## Session map');
+    expect(log).not.toContain('seed.tail_shrunk_for_seed=');
+    expect(log).not.toContain('seed.budget_over');
+    expect(estimateTokens(seed)).toBeLessThanOrEqual(seedBudget);
+    expect(log).not.toContain('compact.fallback=');
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('drops the map on the third trim when two partial trims leave a real-count seed over its budget', async () => {
+    const { lines, next, seed } = await cut({
+      realTokenCount: true,
+      mapSegments: proseSegments(80),
+      cardTotal: 8000,
+      lastPromptTokens: 3000,
+      oldContextTokens: 15000,
+      instructions: `Keep instructions. ${'abcde1 '.repeat(1700)}`,
+    });
+    const log = lines.join('\n');
+    const trims = [...log.matchAll(/seed\.session_map_shrunk=(\d+)/g)].map((match) => Number(match[1]));
+    const seedBudget = Number(log.match(/seed\.budget_split seed=(\d+)/)?.[1]);
+    expect(log).toContain('seed.budget_count=real');
+    expect(trims).toHaveLength(3);
+    expect(trims[1]).toBeGreaterThan(0);
+    expect(trims[2]).toBe(0);
+    expect(log).toContain('seed.session_map_dropped=1');
+    expect(seed).not.toContain('## Session map');
+    expect(log).not.toContain('seed.tail_shrunk_for_seed=');
+    expect(log).not.toContain('seed.constraints_shrunk=');
+    expect(log).not.toContain('seed.budget_over');
+    expect(estimateTokens(seed)).toBeLessThanOrEqual(seedBudget);
+    expect(log).not.toContain('compact.fallback=');
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('falls back without a constraints notice when an over-budget card cut has no constraints to fold', async () => {
+    const { lines, next } = await cut({
+      realTokenCount: true,
+      cardTotal: 8000,
+      lastPromptTokens: 3000,
+      sessionMap: false,
+      oldContextTokens: 15000,
+      instructions: `Keep instructions. ${'abc1 '.repeat(2000)}`,
+    });
+    const log = lines.join('\n');
+    expect(log).not.toContain('seed.constraints_shrunk=');
+    expect(log).not.toContain('seed.session_map_shrunk=');
+    expect(log).toMatch(/seed\.budget_over /);
+    expect(log).toContain('compact.fallback=budget');
+    expect(next).toHaveBeenCalledOnce();
   });
 });

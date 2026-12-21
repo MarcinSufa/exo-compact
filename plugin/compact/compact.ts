@@ -1368,9 +1368,11 @@ export const register: Register = (on: On, options: PluginOptions) => {
             notice(`seed.adopted_shrunk=${adoptedBudget}`);
           }
           // 4.11.0 (S5z): old map lines can keep a card seed over budget after its other sections reach their floors.
-          if (cardOn && sessionMapBody && !checkBudget(rendered.tokens, tailTokensForBudget, budgets).ok) {
+          // One trim sized on the section alone can leave a real-count seed over (see the constraints fold below):
+          // trim again from the new overrun, the third time down to none.
+          for (let attempt = 0; cardOn && sessionMapBody && attempt < 3 && !checkBudget(rendered.tokens, tailTokensForBudget, budgets).ok; attempt += 1) {
             const over = Math.max(rendered.tokens - seedBudgetTokens, rendered.tokens + tailTokensForBudget - budgets.total, 0);
-            const sessionMapTokens = Math.max(0, countTokens(sessionMapBody) - over - 50);
+            const sessionMapTokens = attempt === 2 ? 0 : Math.max(0, countTokens(sessionMapBody) - over - 50);
             sessionMapBody = sessionMapTokens === 0 ? '' : renderSessionMap(sessionMapSegments, countTokens, sessionMapTokens);
             const { sessionMap: _dropped, ...withoutSessionMap } = seedSections;
             seedSections = sessionMapBody ? { ...withoutSessionMap, sessionMap: sessionMapBody } : withoutSessionMap;

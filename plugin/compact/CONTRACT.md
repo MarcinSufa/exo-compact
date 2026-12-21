@@ -3642,9 +3642,12 @@ only when `cardOn` is true: a task card is present or the current brief is alrea
 still over, the session map is re-rendered with its current size minus the overrun and a 50-token margin, down to zero,
 which leaves the section out. A remaining map keeps its newest segment line; when older segments fold, it also keeps the
 pointer line for searching them with the segment filter. `seed.session_map_shrunk=<budget>` records the render budget,
-and `seed.session_map_dropped=1` marks a removed map. The existing `seed.session_map_size=<tokens>` remains the size
-before this step. The map gives way before the tail by design, so a cut the tail shrink could previously fit may now
-trim map lines first.
+and `seed.session_map_dropped=1` marks a removed map. A re-render keeps at least the newest segment line and the pointer
+line, and the real token estimate is a ratio over the whole seed text, so one trim can leave the seed over its budget:
+while it is, the trim repeats from the new overrun, at most three times, the third leaving the map out, with one
+`seed.session_map_shrunk` notice per trim. The existing `seed.session_map_size=<tokens>` remains the size before this
+step. The map gives way before the tail by design, so a cut the tail shrink could previously fit may now trim map lines
+first.
 
 The existing tail shrink runs next. If the seed still does not fit, `applyConstraintOverflow` runs again at a budget
 based on the section's current size, minus the remaining overrun and a 50-token margin, never below
@@ -3656,7 +3659,7 @@ oldest constraints into the existing `[N older constraints omitted; full text in
 newest constraints verbatim when they fit the floor. A single constraint over 500 tokens can fold everything into the omitted line. The notice is
 `seed.constraints_shrunk=<budget> seed.constraints_omitted=<N>`. Adopted rules keep the budget already chosen by their
 earlier shrink step. After the shrink chain, an IDs section is left out only when it would push an otherwise fitting seed
-over budget (`seed.ids_dropped_for_budget=1`).
+over budget (`seed.ids_dropped_for_budget=1`, logged together with `seed.ids_expanded=0`).
 
 With `denseNotes: false`, the `keyFacts` section (capped at 1500 tokens by `KEY_FACTS_BUDGET_TOKENS` in
 `core/budgets.ts`) is never shrunk by this chain, so older constraints can fold while key facts stay whole on a card cut.
