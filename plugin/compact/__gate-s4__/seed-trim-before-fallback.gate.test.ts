@@ -176,7 +176,7 @@ async function cut({ taskCard = true, constraintCount = 0, constraintBodyChars, 
   return { lines, next, seed: result.messages?.[0]?.text ?? '', messages, tailMessages: result.messages?.slice(1) ?? [], adoptedEntry };
 }
 
-describe('4.11.0 (S5z): a card cut trims the map and oldest constraints before falling back', () => {
+describe('4.11.1 (S5za): a card cut trims the map and oldest constraints before falling back', () => {
   it('does not trim the map, constraints or IDs without a task card', async () => {
     const { lines } = await cut({
       taskCard: false,
