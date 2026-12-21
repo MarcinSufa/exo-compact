@@ -1367,7 +1367,7 @@ export const register: Register = (on: On, options: PluginOptions) => {
             rendered = renderSeed(seedSections, tail.omittedCount, seedBudgetTokens, countTokens);
             notice(`seed.adopted_shrunk=${adoptedBudget}`);
           }
-          // 4.11.0 (S5z): old map lines can keep a card seed over budget after its other sections reach their floors.
+          // 4.11.1 (S5za): old map lines can keep a card seed over budget after its other sections reach their floors.
           // One trim sized on the section alone can leave a real-count seed over (see the constraints fold below):
           // trim again from the new overrun, the third time down to none.
           for (let attempt = 0; cardOn && sessionMapBody && attempt < 3 && !checkBudget(rendered.tokens, tailTokensForBudget, budgets).ok; attempt += 1) {
@@ -1398,7 +1398,7 @@ export const register: Register = (on: On, options: PluginOptions) => {
               }
             }
           }
-          // 4.11.0 (S5z): only after the tail step, fold older constraints while keeping the newest rules verbatim.
+          // 4.11.1 (S5za): only after the tail step, fold older constraints while keeping the newest rules verbatim.
           // The real token estimate is a whole-text ratio, so a fold sized on the section alone can leave the seed over:
           // fold again from the new overrun, the third time down to the floor.
           for (let attempt = 0; cardOn && attempt < 3 && !checkBudget(rendered.tokens, tailTokensForBudget, budgets).ok; attempt += 1) {
@@ -1423,7 +1423,7 @@ export const register: Register = (on: On, options: PluginOptions) => {
           const tailText = tail.messages.map((message) => JSON.stringify(message)).join('\n');
           const fullIds = collectFullIds(event.messages.map((message) => JSON.stringify(message)));
           const idLines = expandShortIds(`${rendered.message.text}\n${tailText}`, fullIds).map((line) => redactCapturedText(line)).filter((line) => !line.includes('[redacted]'));
-          // 4.11.0 (S5z): on a card cut, the ID lookup stays when it fits, but cannot alone turn a fitting seed into a fallback.
+          // 4.11.1 (S5za): on a card cut, the ID lookup stays when it fits, but cannot alone turn a fitting seed into a fallback.
           if (idLines.length) {
             const withIds = renderSeed({ ...seedSections, ids: idLines.join('\n') }, tail.omittedCount, seedBudgetTokens, countTokens);
             const idsHeading = withIds.message.text.lastIndexOf('\n## IDs (short = full)\n');

@@ -2,6 +2,20 @@
 
 Notable changes per version. `plugin/compact/CONTRACT.md` has the full behavioural rules, one section per version.
 
+## 4.11.1 - 2026-12-21
+
+- A cut with a task card no longer falls back to Claude Code's model summary when only the session map, the
+  constraints history or the IDs section keeps the seed over its budget (S5za). Before, such a cut threw `budget` and
+  the host's summary took about 66 s instead of under 1 s. The seed now gives way in this order: the session map is
+  rendered smaller, up to three times, the third leaving it out. The kept tail shrinks as it has since 4.6.0. The
+  oldest constraints fold into the `[N older constraints omitted; full text in the transcript]` line while the newest
+  stay verbatim, up to three folds, never below 500 tokens. The IDs section is left out only when it alone pushes a
+  fitting seed over. The log names each step: `seed.session_map_shrunk=<budget>`, `seed.session_map_dropped=1`,
+  `seed.constraints_shrunk=<budget> seed.constraints_omitted=<N>` and `seed.ids_dropped_for_budget=1`.
+- The session map now gives way before the kept tail, so a cut the tail shrink alone could fit before may lose map
+  lines first. Cuts without a task card are unchanged, and the `seed.budget_over` fallback stays for what these steps
+  cannot reduce.
+
 ## 4.11.0 - 2026-11-30
 
 - The task card refresh logs what its background fork used (S5z). Its result line gets four fields,

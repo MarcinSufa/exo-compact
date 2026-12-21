@@ -3635,9 +3635,9 @@ or session push context. The verdict never blocks or drops a prompt. The guard i
 
 Gate test: `plugin/compact/__gate-s4__/prompt-source.gate.test.ts`.
 
-### S5z: a card cut over its budget trims the session map, then the oldest constraints, before falling back (4.11.0)
+### S5za: a card cut over its budget trims the session map, then the oldest constraints, before falling back (4.11.1)
 
-The card seed keeps the existing shrink order through adopted rules. The S5z map trim, constraints trim and IDs drop run
+The card seed keeps the existing shrink order through adopted rules. The S5za map trim, constraints trim and IDs drop run
 only when `cardOn` is true: a task card is present or the current brief is already in the last prompt. If the seed is
 still over, the session map is re-rendered with its current size minus the overrun and a 50-token margin, down to zero,
 which leaves the section out. A remaining map keeps its newest segment line; when older segments fold, it also keeps the
