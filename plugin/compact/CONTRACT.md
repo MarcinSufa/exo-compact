@@ -3732,6 +3732,11 @@ had no place for findings and told the model to leave out what was done.
   manifest default of `cardTotalBudgetTokens` 10000 (was 8000). The split is unchanged: seed 6250, tail 3750, notes 1250.
 - `lateCardRefresh` defaults to `true`. It opens at `lateRefreshTokens(window)` = 90% of (window - 33000), the point
   where Claude Code cuts. 85% of the window lay past the cut for any window below 220k, so on 200k it never ran.
+- The late refresh is due at `CARD_LATE_MIN_CALLS` = 15 calls or `CARD_LATE_MIN_TOKENS` = 20000 tokens of context since the
+  last refresh started (`lastTokens`), whichever comes first. With calls alone, 12 large reads before a cut were lost.
+- A cut that finds a refresh of its session still running waits for it, at most `CARD_REFRESH_WAIT_MS` = 10 s, then reads
+  the card. Live, with large reads, the cut read the old card 0.2 s before the new one was written. Log:
+  `seed.task_card_wait=1` (the refresh ended) or `0` (the wait ran out, the card already on disk is used).
 - `lateCardRefresh: false` gives one refresh per cut cycle and no age line.
 
 Quiz, 8 cuts, 96 questions, Sonnet, one run, correct answers:

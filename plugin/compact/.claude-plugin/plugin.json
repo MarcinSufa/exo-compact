@@ -110,7 +110,7 @@
     "lateCardRefresh": {
       "type": "boolean",
       "title": "Late task card refresh",
-      "description": "Refresh the task card a second time, in the background, shortly before the automatic cut (at 90% of the context size where it happens) when the card is more than 15 tool calls old, so the card at the cut is fresh; the card then also says how many tool calls it is behind the kept messages. At most one extra fork per cut cycle (a cost driver). Needs taskCard.",
+      "description": "Refresh the task card a second time, in the background, shortly before the automatic cut (at 90% of the context size where it happens) when the card is at least 15 tool calls or 20000 tokens of context old, so the card at the cut is fresh; the card then also says how many tool calls it is behind the kept messages. At most one extra fork per cut cycle (a cost driver). Needs taskCard.",
       "default": true
     },
     "recipes": {

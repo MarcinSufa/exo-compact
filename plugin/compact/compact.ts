@@ -584,6 +584,11 @@ export const register: Register = (on: On, options: PluginOptions) => {
           let taskCardText: string | undefined;
           let briefIsLastPrompt = false;
           if (taskCardEnabled) {
+            const pendingCard = cardRefreshes.get(sessionId);
+            if (pendingCard !== undefined) {
+              await Promise.race([pendingCard, $.clock.sleep(CARD_REFRESH_WAIT_MS, { signal })]);
+              notice(`seed.task_card_wait=${cardRefreshes.has(sessionId) ? 0 : 1}`);
+            }
             // 3.55.0 (external review 5 A3): the card's brief id is read before and after its text; a refresh that landed
             // in between (text and id are two writes) leaves the pair unproven, and the card is left out.
             const cardBriefPath = `${baseDir}/${TASK_CARD_BRIEF_FILE}`;
@@ -1981,12 +1986,16 @@ function lastToolUseId(messages: readonly SessionMessage[]): string | undefined 
 
 /** One refresh at a time per session, and the compaction window read once per session. */
 const cardRefreshing = new Set<string>();
+/** The refresh running per session: a cut waits for it, or the seed gets the card from before it. */
+const cardRefreshes = new Map<string, Promise<void>>();
+/** Recorded refreshes took 5-8 s. Stays well below the cut's own `timeoutMs` (30 s), past which core compacts instead. */
+const CARD_REFRESH_WAIT_MS = 10_000;
 const cardWindows = new Map<string, number>();
 
 /**
  * 3.47.0 (CONTRACT S4zu, core/task-card.ts): when the context has grown enough since the last refresh, forks the
- * main thread in the background to rewrite the task card. Never awaited by the hook's result: the fork's reply
- * lands in the card file whenever it comes, and any failure leaves the previous card in place.
+ * main thread in the background to rewrite the task card. Awaited only by a cut, for CARD_REFRESH_WAIT_MS at most: the
+ * fork's reply lands in the card file whenever it comes, and any failure leaves the previous card in place.
  */
 async function refreshTaskCard(host: TaskCardHost): Promise<void> {
   try {
@@ -2037,7 +2046,7 @@ async function refreshTaskCard(host: TaskCardHost): Promise<void> {
       const giveBack = async () => {
         try { if ((await host.read(statePath)) === JSON.stringify(step.state)) await host.write(statePath, JSON.stringify(previous)); } catch { /* the step stays spent */ }
       };
-      void Promise.resolve().then(() => host.fork(renderCardPrompt(current, briefPath)))
+      cardRefreshes.set(sessionId, Promise.resolve().then(() => host.fork(renderCardPrompt(current, briefPath)))
         .then(async (reply) => {
           const parsed = 'text' in reply ? parseCardReply(reply.text, estimateTokens) : undefined;
           // 4.9.2: the fork sees the whole context and can copy a key into the card, so the card is redacted before it is written.
@@ -2054,7 +2063,7 @@ async function refreshTaskCard(host: TaskCardHost): Promise<void> {
           host.log(`${'text' in reply ? `task_card.refresh=${card ? 'written' : 'unparsed'} size=${card ? estimateTokens(card) : 0}` : `task_card.refresh=no_reply reason=${reply.reason}`}${forkUsageLog(reply.usage)}`);
         })
         .catch(async () => { await giveBack(); host.log('task_card.refresh=error'); })
-        .finally(() => { cardRefreshing.delete(sessionId); });
+        .finally(() => { cardRefreshing.delete(sessionId); cardRefreshes.delete(sessionId); }));
     } finally {
       if (!forked) cardRefreshing.delete(sessionId);
     }

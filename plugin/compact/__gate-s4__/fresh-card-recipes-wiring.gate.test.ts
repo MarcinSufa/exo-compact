@@ -47,7 +47,7 @@ function conversation(): SessionMessage[] {
     humanPrompt(`Task 5 of 8. ${'Change the panel and keep its tests green. '.repeat(200)}`),
   ];
 }
-async function cut(options: Record<string, unknown> = {}, extra: { horizon?: string | null; messages?: SessionMessage[]; memoryFs?: boolean } = {}) {
+async function cut(options: Record<string, unknown> = {}, extra: { horizon?: string | null; messages?: SessionMessage[]; memoryFs?: boolean; card?: () => string; onSleep?: (ms: number) => boolean } = {}) {
   const lines: string[] = [];
   // memoryFs: written capture segments come back on the listing, so the working notes (dense notes) have candidates.
   const written = new Map<string, string>();
@@ -60,11 +60,12 @@ async function cut(options: Record<string, unknown> = {}, extra: { horizon?: str
     fsRead: async (path) => {
       if (written.has(path)) return written.get(path)!;
       if (path.endsWith(`/${FLAG_PATH}`)) return '1';
-      if (path.endsWith(`/${TASK_CARD_FILE}`)) return CARD;
+      if (path.endsWith(`/${TASK_CARD_FILE}`)) return extra.card?.() ?? CARD;
       if (horizon !== null && path.endsWith(`/${TASK_CARD_HORIZON_FILE}`)) return horizon;
       throw new Error(`ENOENT: ${path}`);
     },
     uiLog: (line: string) => lines.push(line),
+    ...(extra.onSleep ? { clockSleep: async (ms, init) => { if (!extra.onSleep!(ms)) await fakeHost().clock.sleep(ms, init); } } : {}),
   });
   const on = handlers({ denseNotes: true, ...options });
   const next = vi.fn(async () => ({ fellBack: true }) as unknown);
@@ -295,7 +296,7 @@ describe('4.7.1 (S5k) the recipes give way after the working notes', () => {
 describe('4.7.0 (S5j) the late card refresh', () => {
   const STATE_PATH = `${CAPTURE}/${TASK_CARD_STATE_FILE}`;
   const HORIZON_PATH = `${CAPTURE}/${TASK_CARD_HORIZON_FILE}`;
-  function lateHost(options: { tokens?: number; calls?: number; state?: Record<string, unknown> | null } = {}) {
+  function lateHost(options: { tokens?: number; calls?: number; state?: Record<string, unknown> | null; reply?: Promise<{ text: string; usage: object }> } = {}) {
     const files = new Map<string, string>();
     const logs: string[] = [];
     const forks: string[] = [];
@@ -323,7 +324,7 @@ describe('4.7.0 (S5j) the late card refresh', () => {
       env: { get: async (name: string) => (name === 'HOME' ? '/home/u' : undefined) },
       clock: { now: async () => NOW, sleep: async () => undefined, after: () => ({ cancel: () => {} }) },
       process: { run: async () => ({ exitCode: 0, stdout: '', stderr: '' }) },
-      model: { fork: async (arg: { prompt: string }) => { forks.push(arg.prompt); return { text: CARD, usage: {} }; } },
+      model: { fork: async (arg: { prompt: string }) => { forks.push(arg.prompt); return options.reply ?? { text: CARD, usage: {} }; } },
       ui: { log: (line: string) => { logs.push(line); } },
     };
   }
@@ -338,6 +339,39 @@ describe('4.7.0 (S5j) the late card refresh', () => {
     expect(h.logs).toContain('task_card.refresh=start ctx=215000 window=250000 n=2 late=1 calls=20');
     expect(JSON.parse(h.files.get(STATE_PATH)!)).toMatchObject({ refreshes: 2, stretchDone: true, lateDone: true, lastTokens: 215_000 });
     expect(JSON.parse(h.files.get(HORIZON_PATH)!).toolUseId).toBe('c19');
+  });
+  it('forks again after a few large tool results (5 calls, 65k new tokens)', async () => {
+    const h = lateHost({ calls: 5 });
+    await handlers()['classic.PostToolUse']!(h, post, pass);
+    await h.replied;
+    await settle();
+    expect(h.forks).toHaveLength(1);
+    expect(h.logs).toContain('task_card.refresh=start ctx=215000 window=250000 n=2 late=1 calls=5');
+  });
+  it('a cut waits for a card that is being written and uses it', async () => {
+    let reply: (value: { text: string; usage: object }) => void = () => {};
+    const h = lateHost({ reply: new Promise((resolve) => { reply = resolve; }) });
+    await handlers()['classic.PostToolUse']!(h, post, pass);
+    await settle();
+    expect(h.forks).toHaveLength(1);
+    const late = { text: CARD.replace('Write the model file.', 'Write the late file.'), usage: {} };
+    const { seed, lines } = await cut({}, { card: () => h.files.get(`${CAPTURE}/${TASK_CARD_FILE}`)!, onSleep: (ms) => { if (ms === 10_000) reply(late); return false; } });
+    reply(late);
+    expect(seed).toContain('Write the late file.');
+    expect(lines).toContain('seed.task_card_wait=1');
+  });
+  it('a cut goes on with the card it has when the refresh outlasts the wait', async () => {
+    let reply: (value: { text: string; usage: object }) => void = () => {};
+    const h = lateHost({ reply: new Promise((resolve) => { reply = resolve; }) });
+    await handlers()['classic.PostToolUse']!(h, post, pass);
+    await settle();
+    const waits: number[] = [];
+    const { seed } = await cut({}, { card: () => h.files.get(`${CAPTURE}/${TASK_CARD_FILE}`)!, onSleep: (ms) => { waits.push(ms); return ms === 10_000; } });
+    expect(waits).toContain(10_000);
+    expect(seed).toContain('Write the model file.');
+    reply({ text: CARD, usage: {} });
+    await h.replied;
+    await settle();
   });
   it('also runs from turn.complete', async () => {
     const h = lateHost();
@@ -354,7 +388,7 @@ describe('4.7.0 (S5j) the late card refresh', () => {
     expect(h.logs.some((line) => line.includes('late=1'))).toBe(false);
   });
   it.each([
-    ['a fresh card (10 calls)', { calls: 10 }],
+    ['a fresh card (10 calls, 15k new tokens)', { calls: 10, state: { lastTokens: 200_000, refreshes: 1, stretchDone: true } }],
     ['below the late point (90% of the cut at 217k)', { tokens: 195_000 }],
     ['the late step already spent', { state: { lastTokens: 215_000, refreshes: 2, stretchDone: true, lateDone: true } }],
     ['no stretch refresh yet (the 60% step is due instead)', { state: { lastTokens: 0, refreshes: 0 }, tokens: 100_000 }],
