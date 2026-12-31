@@ -134,7 +134,9 @@ export function pickTail(input: readonly SessionMessage[], options: TailOptions)
       // transcript JSONL, instead of a line number in `event.messages` that has no relation to
       // any line in the transcript file (a live example put "line=5" for a result that was
       // actually on line 22).
-      return { tool_use_id: result.tool_use_id, isError: result.isError, text: `[pointer tool_use_id=${result.tool_use_id} sha256=${digest}]` };
+      // It says the result was received: a bare pointer read as "the tool returned nothing", and the
+      // model took back correct answers and read every file again (live G12, 2026-12-31).
+      return { tool_use_id: result.tool_use_id, isError: result.isError, text: `[pointer tool_use_id=${result.tool_use_id} sha256=${digest}: you received this result in full (${result.text.length} characters) and used it; a later compaction removed only its text]` };
     });
     return { role: message.role, text: message.text, toolUses: message.toolUses, toolResults };
   });

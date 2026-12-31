@@ -117,6 +117,12 @@ function buildChildEnv(envOverrides) {
  */
 function keepEnabled() { return process.env.S4_GATE_KEEP === '1'; }
 
+// On Windows the detached index worker holds the directory for a moment after the session ends (EBUSY); a leftover temp
+// directory must not hide the probe's result.
+function removeProject(cwd) {
+  return rm(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch((error) => console.log(`[cleanup] left ${cwd}: ${error.code}`));
+}
+
 export async function runClaude({ prompt, extraArgs = [], options = {}, settings = {}, setup = true, timeoutMs = 120000, files = {}, projectDir, envOverrides = {}, prepareProject, includeTriggerPlugin = false }) {
   const ownsProject = !projectDir;
   const cwd = projectDir ?? await mkdtemp(path.join(tmpdir(), 's4-gate-project-'));
@@ -141,7 +147,7 @@ export async function runClaude({ prompt, extraArgs = [], options = {}, settings
   const preparedSettings = prepareProject ? await prepareProject({ cwd, home: path.join(cwd, '.home') }) : {};
   await writeFile(settingsFile, JSON.stringify({ ...settings, ...preparedSettings, pluginConfigs: pluginConfigsFor(options) }, null, 2));
   const command = buildClaudeCommand({ prompt, cwd, debugFile, settingsFile, extraArgs, includeTriggerPlugin });
-  const disposeProject = () => (ownsProject && !keepEnabled()) ? rm(cwd, { recursive: true, force: true }) : Promise.resolve();
+  const disposeProject = () => (ownsProject && !keepEnabled()) ? removeProject(cwd) : Promise.resolve();
   if (isDry()) {
     printDryCommand({ prompt, cwd, debugFile, settingsFile, extraArgs, includeTriggerPlugin });
     return { code: 0, stdout: '', stderr: '', cwd, parsedJson: undefined, debugLog: '', command, dispose: disposeProject };
@@ -241,8 +247,9 @@ export async function sendCompact({ sessionId, projectDir, options = {}, envOver
  * round could verify live. Flagged in the report as the highest-uncertainty piece.
  */
 // `mcpServers` goes into the one config --strict-mcp-config allows: G11 needs the plugin's own recall server, which
-// strict mode leaves out.
-export async function runClaudeStream({ turns, options = {}, settings = {}, setup = true, timeoutMs = 120000, files = {}, envOverrides = {}, extraArgs = [], includeTriggerPlugin = false, initialize = false, onEvent, mcpServers = {} }) {
+// strict mode leaves out. `awaitResults` above the number of turns keeps stdin open for turns the session starts by
+// itself (G12: a background subagent's report).
+export async function runClaudeStream({ turns, options = {}, settings = {}, setup = true, timeoutMs = 120000, files = {}, envOverrides = {}, extraArgs = [], includeTriggerPlugin = false, initialize = false, onEvent, mcpServers = {}, awaitResults = turns.length }) {
   const cwd = await mkdtemp(path.join(tmpdir(), 's4-gate-project-'));
   const debugFile = path.join(cwd, 'debug.log');
   if (keepEnabled()) console.log(`[S4_GATE_KEEP] project=${cwd} debug=${debugFile}`);
@@ -259,7 +266,7 @@ export async function runClaudeStream({ turns, options = {}, settings = {}, setu
   const settingsFile = path.join(cwd, 'settings.json');
   await writeFile(settingsFile, JSON.stringify({ ...settings, pluginConfigs: pluginConfigsFor(options) }, null, 2));
   const command = buildClaudeCommand({ cwd, debugFile, settingsFile, extraArgs, stream: true, includeTriggerPlugin });
-  const disposeProject = () => keepEnabled() ? Promise.resolve() : rm(cwd, { recursive: true, force: true });
+  const disposeProject = () => keepEnabled() ? Promise.resolve() : removeProject(cwd);
   if (isDry()) {
     printDryCommand({ cwd, debugFile, settingsFile, extraArgs, stream: true, includeTriggerPlugin });
     return { code: 0, results: [], cwd, debugLog: '', command, dispose: disposeProject };
@@ -273,7 +280,7 @@ export async function runClaudeStream({ turns, options = {}, settings = {}, setu
     let turnsOpen = !initialize;
     const sendNextTurn = () => {
       if (!turnsOpen) return;
-      if (turnIndex >= turns.length) { child.stdin.end(); return; }
+      if (turnIndex >= turns.length) { if (collected.length >= awaitResults) child.stdin.end(); return; }
       const text = turns[turnIndex];
       turnIndex += 1;
       child.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: text } })}\n`);
@@ -491,6 +498,7 @@ export const PROBE_FIXTURES = {
   // own fixture shape; kept as its own key so run-all.mjs --dry prices it against its own `calls`.
   G8: { names: ['a', 'b', 'c', 'd', 'e'], repeat: 900 },
   G11: { names: ['a', 'b', 'c'], repeat: 900 },
+  G12: { names: ['a', 'b', 'c', 'd', 'e'], repeat: 1610 },
 };
 
 export function totalInputTokens(json) {
