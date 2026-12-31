@@ -173,20 +173,3 @@ export function pickTail(input: readonly SessionMessage[], options: TailOptions)
   });
   return { messages: kept, rebuiltCount: kept.length, omittedCount: inputStarts[chosen] + droppedEmptyUserCount };
 }
-
-/**
- * Claude Code leaves a subagent report or a message from another session out of the list it hands the plugin, so an
- * auto cut on one keeps a list ending with the assistant's answer and the API refuses it ("must end with a user
- * message"). This note ends such a list. Undefined when none is needed: the other triggers run between turns, and a
- * call still running gets its result next.
- */
-export function hiddenMessageNote(tail: readonly SessionMessage[], trigger: CompactTrigger, transcriptPath: string | null): SessionMessage | undefined {
-  const last = tail.at(-1);
-  if (trigger !== 'auto' || last?.role !== 'assistant' || last.toolUses.length > 0) return undefined;
-  const where = transcriptPath === null ? 'the session transcript' : transcriptPath;
-  return {
-    role: 'user',
-    text: `<system-reminder>\nNote from the exo-compact plugin, not from the user: the message that started this turn arrived just before the context was compacted and is not shown above. It is usually a subagent's final report or a message from another session. Read it before you continue: it is the last \`"type":"user"\` line before the newest \`compact_boundary\` line in ${where}\n</system-reminder>`,
-    toolUses: [],
-  };
-}

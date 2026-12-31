@@ -3684,13 +3684,26 @@ or CPU architecture, whose onnxruntime binaries `prune` removed for every platfo
 `<socketDir>/<prefix>-<instance>.sock` in the owner-only socket directory. Gates: recall-vectors, "4.9.2: the vectors
 runtime is pinned"; session-push, "4.9.2: a Windows pipe name cannot be guessed".
 
-### An auto cut never ends with an assistant message
+### An auto cut carries over hidden messages and never ends with an assistant message
 
-Claude Code leaves hidden user messages (a subagent's final report, a message from another session) out of
-`event.messages`. When one of them starts the turn that triggers the auto cut, the kept tail ends with the assistant's
-previous answer: the API refuses the request ("must end with a user message") unless a SessionStart hook happens to add
-context after it, and the report is lost. `hiddenMessageNote` (core/tail.ts) then adds a user-role note after the tail
-that says where the transcript holds the message, and logs `tail.hidden_message_note=1`. Not added for the other
-triggers, which run between turns, nor after a tool call that is still running. A hidden message behind a tail that ends
-with a user message is still lost without a note. The note (about 150 tokens) is not counted in the
-tail budget. Gate: tail-ends-with-user.
+Claude Code leaves hidden user messages (a subagent's final report, a message from another session, the text of a skill
+that just loaded) out of `event.messages`. An auto cut on one lost it, and when the kept tail ended with the assistant's
+previous answer the API refused the request ("must end with a user message") unless a SessionStart hook happened to add
+context after it.
+
+On an auto cut the hook awaits `recall/pending-hidden.mjs <transcript>` (timeout 3 s). It reads the last 8 MB of the
+transcript and prints what came after the assistant's last answer: messages with `origin.kind` `peer`, and skills
+(`Base directory for this skill:`) by name and directory. `hiddenMessageNote` (core/pending-hidden.ts) puts them in one
+user-role note after the tail:
+
+- a message goes in whole, secrets hidden as in recall and section headings and wrapper tags defused as in the seed; all
+  of them together get 16000 characters, shared equally, and a longer one ends with how much was cut;
+- a skill goes in as one line, name and `SKILL.md` path, with the advice to load it again. Its text can pass 100000
+  characters, so it is never copied;
+- what the kept tail already shows is left out.
+
+When nothing is found, or the script fails, and the tail ends with an assistant message, the note only says where the
+transcript holds the message. No note for the other triggers, which run between turns, nor after a tool call that is
+still running. The note is not counted in the tail budget; `tokensAfter` includes it. Log:
+`tail.hidden_messages=<N> tail.hidden_skills=<N>`, or `tail.hidden_messages=unread`, and `tail.hidden_message_note=1`.
+Gates: pending-hidden, tail-ends-with-user.

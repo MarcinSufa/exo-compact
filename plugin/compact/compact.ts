@@ -18,7 +18,8 @@ import { collectFilePointers } from './core/file-pointers.js';
 import { select } from './core/select.js';
 import { defaultJevCriteria, isJevAllowed, renderJevPointer, selectJ } from './core/select-j.js';
 import type { JevDecisionLogEntry } from './core/select-j.js';
-import { hiddenMessageNote, pickTail } from './core/tail.js';
+import { pickTail } from './core/tail.js';
+import { canFollowTail, hiddenMessageNote, notShownIn, parsePendingHidden, PENDING_HIDDEN_TIMEOUT_MS } from './core/pending-hidden.js';
 import { CARD_LATE_SHARE, cardAgeLine, countToolCallsSince, lateRefreshDue } from './core/late-card.js';
 import { collectRecipes, renderRecipes, RECIPES_BUDGET_TOKENS, type Recipe } from './core/recipes.js';
 import { collectSinceCard, parseCardHorizon, renderSinceCard, type SinceCardHorizon, type SinceCardSteps } from './core/since-card.js';
@@ -1438,8 +1439,23 @@ export const register: Register = (on: On, options: PluginOptions) => {
               notice(`seed.ids_expanded=${keptLines.length}`);
             }
           }
-          const hiddenNote = hiddenMessageNote(tail.messages, event.trigger, transcriptPath);
-          if (hiddenNote) notice('tail.hidden_message_note=1');
+          let hiddenNote: SessionMessage | undefined;
+          if (canFollowTail(tail.messages, event.trigger)) {
+            const hiddenRoot = trustedPluginRoot(() => $.plugin.root, configuredRecallRoot);
+            let hidden: ReturnType<typeof parsePendingHidden>;
+            if (hiddenRoot && transcriptPath !== null) {
+              try {
+                const ran = await nodeRunner((argv: string[], init: NodeRunInit) => $.process.run(argv, init), nodePathOption, (path: string) => $.fs.exists(path))(['node', `${hiddenRoot}/recall/pending-hidden.mjs`, transcriptPath], { timeoutMs: PENDING_HIDDEN_TIMEOUT_MS });
+                hidden = ran.exitCode === 0 ? parsePendingHidden(String(ran.stdout)) : undefined;
+              } catch { hidden = undefined; }
+            }
+            if (hidden) {
+              hidden = notShownIn(hidden, tail.messages);
+              notice(`tail.hidden_messages=${hidden.messages.length} tail.hidden_skills=${hidden.skills.length}`);
+            } else notice('tail.hidden_messages=unread');
+            hiddenNote = hiddenMessageNote(tail.messages, hidden, transcriptPath);
+            if (hiddenNote) notice('tail.hidden_message_note=1');
+          }
           const messages = [rendered.message, ...tail.messages, ...(hiddenNote ? [hiddenNote] : [])];
           const tokensAfter = serializedTokens(messages, countTokens);
           const withinBudget = checkBudget(rendered.tokens, serializedTokens(tail.messages, countTokens), budgets).ok;
