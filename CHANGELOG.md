@@ -2,6 +2,15 @@
 
 Notable changes per version. `plugin/compact/CONTRACT.md` has the full behavioural rules, one section per version.
 
+## 4.12.0 - 2026-12-31
+
+- An auto cut now carries over the messages Claude Code does not hand to the plugin (#24). A subagent's final report or
+  a message from another session that arrived just before the cut goes in whole, up to 16000 characters in total, with
+  secrets redacted. A skill that had just loaded goes in as one line that names it and says where to load it again. In
+  4.11.2 the cut only added a note that pointed to the transcript, and only when the kept tail ended with an assistant
+  message; that note stays as the fallback. The added text is not counted in the tail budget. The log has
+  `tail.hidden_messages=<N> tail.hidden_skills=<N>`.
+
 ## 4.11.2 - 2026-12-31
 
 - An auto cut no longer leaves a conversation that ends with an assistant message, which the API refuses with
