@@ -138,6 +138,7 @@ describe('auto tail rebuild: the fragments of one assistant turn become one mess
     const tail = pickTail([humanPrompt('go'), a, b, results], options()).messages;
     const rebuilt = tail.find((message) => (message.toolResults ?? []).length > 0)!;
     expect(rebuilt.toolResults![0].text).toMatch(/^\[pointer tool_use_id=/);
+    expect(rebuilt.toolResults![0].text).toMatch(/ sha256=[0-9a-f]+: you received this result in full \(\d+ characters\) .* compaction removed only its text\]$/);
     expect(rebuilt.toolResults![1].text).toBe('small');
     assertPairedLikeTheEngine(tail);
   });

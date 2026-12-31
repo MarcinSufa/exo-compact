@@ -2,6 +2,13 @@
 
 Notable changes per version. `plugin/compact/CONTRACT.md` has the full behavioural rules, one section per version.
 
+## Unreleased
+
+- A large tool result whose text a cut removed now says so: the marker left in its place tells the model that it received
+  the result in full and that only the compaction removed the text. Before, the bare pointer looked like a tool that
+  returned nothing, and the model could say it had never read a file it had read, and withdraw a correct answer.
+- New live probe G12: a subagent's report and a skill that arrive just before an auto cut, and files read before a cut.
+
 ## 4.12.0 - 2026-12-31
 
 - An auto cut now carries over the messages Claude Code does not hand to the plugin (#24). A subagent's final report or

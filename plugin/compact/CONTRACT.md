@@ -3707,3 +3707,15 @@ transcript holds the message. No note for the other triggers, which run between 
 still running. The note is not counted in the tail budget; `tokensAfter` includes it. Log:
 `tail.hidden_messages=<N> tail.hidden_skills=<N>`, or `tail.hidden_messages=unread`, and `tail.hidden_message_note=1`.
 Gates: pending-hidden, tail-ends-with-user.
+
+### The marker of a removed tool result says the result was received
+
+A tool result over `rebuildThresholdTokens` in the kept tail becomes `[pointer tool_use_id=<id> sha256=<hash>: you
+received this result in full (<n> characters) and used it; a later compaction removed only its text]`. The part up to the
+hash is as before. The bare pointer read as "the tool returned nothing": asked right after a cut whether it had read five
+files in full, the model said no and withdrew its correct answer. The sentence is in the marker because the same sentence
+in the seed's transcript section was not enough on an auto cut.
+
+Live, G12 `reads`, answers that start with YES: haiku 0 of 4 before and 4 of 4 after, sonnet 3 of 5 and 4 of 4. Known
+limit: when nobody asks, haiku can still take its answer back after an auto cut, whatever the marker says.
+Gates: auto-tail-rebuild; live G12, which also covers the hidden messages and skills of the section above.
