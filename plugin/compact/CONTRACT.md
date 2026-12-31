@@ -3683,3 +3683,14 @@ or CPU architecture, whose onnxruntime binaries `prune` removed for every platfo
 `socketPath` names a Windows pipe `\\.\pipe\exo-recall-<session prefix>-<instance>-<32 hex random>`; Unix sockets keep
 `<socketDir>/<prefix>-<instance>.sock` in the owner-only socket directory. Gates: recall-vectors, "4.9.2: the vectors
 runtime is pinned"; session-push, "4.9.2: a Windows pipe name cannot be guessed".
+
+### An auto cut never ends with an assistant message
+
+Claude Code leaves hidden user messages (a subagent's final report, a message from another session) out of
+`event.messages`. When one of them starts the turn that triggers the auto cut, the kept tail ends with the assistant's
+previous answer: the API refuses the request ("must end with a user message") unless a SessionStart hook happens to add
+context after it, and the report is lost. `hiddenMessageNote` (core/tail.ts) then adds a user-role note after the tail
+that says where the transcript holds the message, and logs `tail.hidden_message_note=1`. Not added for the other
+triggers, which run between turns, nor after a tool call that is still running. A hidden message behind a tail that ends
+with a user message is still lost without a note. The note (about 150 tokens) is not counted in the
+tail budget. Gate: tail-ends-with-user.
