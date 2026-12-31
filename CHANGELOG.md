@@ -2,6 +2,14 @@
 
 Notable changes per version. `plugin/compact/CONTRACT.md` has the full behavioural rules, one section per version.
 
+## 4.11.2 - 2026-12-31
+
+- An auto cut no longer leaves a conversation that ends with an assistant message, which the API refuses with
+  `400 ... The conversation must end with a user message` (#22). It happened when a subagent's final report or a
+  message from another session started the turn that was cut: Claude Code does not hand such a message to the plugin,
+  so the kept tail ended with the assistant's previous answer. The cut now adds a short note after it that says where
+  the transcript holds the message, and logs `tail.hidden_message_note=1`.
+
 ## 4.11.1 - 2026-12-21
 
 - A cut with a task card no longer falls back to Claude Code's model summary when only the session map, the
