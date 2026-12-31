@@ -18,6 +18,7 @@ describe('compact.ts: a seed slightly over its budget takes the room from the ta
       messages.push(humanPrompt(`Rule ${i}: always keep module-${i}.ts under ${i + 50} lines. ${'filler text '.repeat(smallMessages ? 12 : 60)}`));
       messages.push(assistantText(`reply ${i} ${'ok done '.repeat(smallMessages ? 12 : 180)}`));
     }
+    messages.push(humanPrompt('go on'));
     return messages;
   };
 

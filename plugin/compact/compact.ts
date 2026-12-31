@@ -18,7 +18,7 @@ import { collectFilePointers } from './core/file-pointers.js';
 import { select } from './core/select.js';
 import { defaultJevCriteria, isJevAllowed, renderJevPointer, selectJ } from './core/select-j.js';
 import type { JevDecisionLogEntry } from './core/select-j.js';
-import { pickTail } from './core/tail.js';
+import { hiddenMessageNote, pickTail } from './core/tail.js';
 import { CARD_LATE_SHARE, cardAgeLine, countToolCallsSince, lateRefreshDue } from './core/late-card.js';
 import { collectRecipes, renderRecipes, RECIPES_BUDGET_TOKENS, type Recipe } from './core/recipes.js';
 import { collectSinceCard, parseCardHorizon, renderSinceCard, type SinceCardHorizon, type SinceCardSteps } from './core/since-card.js';
@@ -1438,7 +1438,9 @@ export const register: Register = (on: On, options: PluginOptions) => {
               notice(`seed.ids_expanded=${keptLines.length}`);
             }
           }
-          const messages = [rendered.message, ...tail.messages];
+          const hiddenNote = hiddenMessageNote(tail.messages, event.trigger, transcriptPath);
+          if (hiddenNote) notice('tail.hidden_message_note=1');
+          const messages = [rendered.message, ...tail.messages, ...(hiddenNote ? [hiddenNote] : [])];
           const tokensAfter = serializedTokens(messages, countTokens);
           const withinBudget = checkBudget(rendered.tokens, serializedTokens(tail.messages, countTokens), budgets).ok;
           if (!withinBudget) {
