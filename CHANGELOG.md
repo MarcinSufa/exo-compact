@@ -2,7 +2,7 @@
 
 Notable changes per version. `plugin/compact/CONTRACT.md` has the full behavioural rules, one section per version.
 
-## Unreleased
+## 4.13.0 - 2026-12-31
 
 - The task card keeps more of what the session found. It has a `Facts` section (causes, numbers, ids, paths, who said
   what) and its cap in the seed goes from 2500 to 3750 tokens; `cardTotalBudgetTokens` goes from 8000 to 10000 to hold it.
