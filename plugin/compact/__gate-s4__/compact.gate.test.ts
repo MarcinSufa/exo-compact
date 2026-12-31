@@ -1131,7 +1131,7 @@ it('plugin manifest declares each compact option with the matching option type',
   expect(manifest.userConfig?.jevDensePerCallTimeoutMs?.default).toBe(3000);
   expect(manifest.userConfig?.jevDenseTotalBudgetMs?.default).toBe(5000);
   expect(manifest.userConfig?.recipes?.default).toBe(true); // 4.7.2
-  expect(manifest.userConfig?.lateCardRefresh?.default).toBe(false);
+  expect(manifest.userConfig?.lateCardRefresh?.default).toBe(true);
 });
 
 /**

@@ -3719,3 +3719,33 @@ in the seed's transcript section was not enough on an auto cut.
 Live, G12 `reads`, answers that start with YES: haiku 0 of 4 before and 4 of 4 after, sonnet 3 of 5 and 4 of 4. Known
 limit: when nobody asks, haiku can still take its answer back after an auto cut, whatever the marker says.
 Gates: auto-tail-rebuild; live G12, which also covers the hidden messages and skills of the section above.
+
+### The task card has a Facts section and a late refresh by default
+
+Changes S4zu and S5j; where they differ, this section holds.
+
+Cause, from 88 quoted facts that 8 recorded cuts should have kept: 58 came after the card's 60% point, and the prompt
+had no place for findings and told the model to leave out what was done.
+
+- `renderCardPrompt` asks for `## Facts` between Decisions and Done, and no longer says to leave out finished work.
+- `TASK_CARD_MAX_TOKENS` 3750 (was 2500), `TASK_CARD_FILE_MAX_TOKENS` 5500 (was 4000), `CARD_TOTAL_BUDGET_TOKENS` and the
+  manifest default of `cardTotalBudgetTokens` 10000 (was 8000). The split is unchanged: seed 6250, tail 3750, notes 1250.
+- `lateCardRefresh` defaults to `true`. It opens at `lateRefreshTokens(window)` = 90% of (window - 33000), the point
+  where Claude Code cuts. 85% of the window lay past the cut for any window below 220k, so on 200k it never ran.
+- `lateCardRefresh: false` gives one refresh per cut cycle and no age line.
+
+Quiz, 8 cuts, 96 questions, Sonnet, one run, correct answers:
+
+| | context only | search allowed | searches per question |
+|---|---|---|---|
+| native compaction | 84 | 92 | 0.20 |
+| recorded card (4.12.0) | 56 | 92 | 1.26 |
+| old prompt at 60%, regenerated | 63 | | |
+| old prompt, late | 67 | | |
+| Facts prompt at 60% | 65 | | |
+| Facts prompt, late | 74 | 89 | 0.77 |
+
+Without search the last row beats the regenerated old card on 12 questions and loses on 1. With search it loses to the
+recorded card on 6 and wins on 3: the model searches less and sometimes answers from a card that lacks the detail. One
+run, all cuts from one project, three of them on one topic: provisional.
+Gates: task-card, late-card, card-budget, fresh-card-recipes-wiring.

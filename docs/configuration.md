@@ -25,7 +25,7 @@ With `--plugin-dir` (the launcher) the plugin is keyed `exo-compact` / `exo-comp
 | `contract` | string | `""` | Project instructions to carry into the compacted context. |
 | `realTokenCount` | boolean | `true` | Size the seed and the kept messages by an estimate of real tokens instead of characters / 4. |
 | `totalBudgetTokens` | number | `20000` | Tokens for the seed plus the kept tail after a cut; seed, dense notes and tail budgets scale from it. Counted as real tokens (20000 by default); with Real token count off it is characters / 4 and 13000 is the old default. |
-| `cardTotalBudgetTokens` | number | `8000` | Tokens for the seed plus the kept tail after a cut once a task card exists (tail 3/8, notes 1/8, seed the rest); about what native compaction keeps. |
+| `cardTotalBudgetTokens` | number | `10000` | Tokens for the seed plus the kept tail after a cut once a task card exists (tail 3/8, notes 1/8, seed the rest). |
 
 ## Seed contents
 
@@ -38,7 +38,8 @@ With `--plugin-dir` (the launcher) the plugin is keyed `exo-compact` / `exo-comp
 | `currentValues` | boolean | `true` | Keep in the seed the newest value of each thing the user changed in a message ("set X to 6", "X is now 11"), without the earlier values. |
 | `sessionMap` | boolean | `true` | Put one line per earlier compaction segment (date, the user's asks, edited files, commits) in the seed, from the recall index; needs recallEnabled. |
 | `adoptedFiles` | boolean | `true` | Copy a rules file the user tells the model to read and follow when the request is sent, and quote it in every seed. |
-| `taskCard` | boolean | `true` | Keep a short task card written by the session's own model (a background fork as the context fills) and put it in the seed instead of the whole brief; once a card exists a cut keeps about 8000 tokens (seed + kept messages). |
+| `taskCard` | boolean | `true` | Keep a short task card written by the session's own model (a background fork as the context fills) and put it in the seed instead of the whole brief; once a card exists a cut keeps about 10000 tokens (seed + kept messages). |
+| `lateCardRefresh` | boolean | `true` | Refresh the task card a second time, in the background, shortly before the automatic cut (at 90% of the context size where it happens) when the card is more than 15 tool calls old, so the card at the cut is fresh; the card then also says how many tool calls it is behind the kept messages. At most one extra fork per cut cycle (a cost driver). Needs taskCard. |
 | `sinceCard` | boolean | `true` | With a task card in the seed, add a "Since the card" section: one line per tool call made after the card was written and before the kept messages (files written, commands run and their outcome), at most 500 tokens, no model call. Needs taskCard. |
 | `taskBriefs` | boolean | `true` | Save a long request (2,500+ characters) verbatim when it is sent and put its path and checklist in the seed; needs recallEnabled. |
 | `fullBrief` | boolean | `true` | Put the newest saved task brief in the seed whole and verbatim when it is at most 24,000 characters; the tokens it needs come out of the kept tail. Needs taskBriefs. |

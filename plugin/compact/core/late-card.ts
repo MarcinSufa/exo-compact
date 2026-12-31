@@ -11,8 +11,13 @@ import type { SessionMessage } from './types.js';
  * background fork per cut cycle (same model and prompt cache) that brings the card within a few calls of the cut.
  */
 
-/** The late refresh opens at this share of the compaction window (212k of 250k; the cut follows within a few turns). */
-export const CARD_LATE_SHARE = 0.85;
+/** Claude Code cuts this many tokens before the window ends (443 of 450 recorded cuts of a 200k window: 160k-185k). */
+const AUTO_CUT_RESERVE_TOKENS = 33_000;
+/** The late refresh opens at this share of the automatic cut point. 85% of the whole window lay past the cut below 220k, so it never ran. */
+export const CARD_LATE_SHARE = 0.9;
+export function lateRefreshTokens(windowTokens: number): number {
+  return Math.round(Math.max(0, windowTokens - AUTO_CUT_RESERVE_TOKENS) * CARD_LATE_SHARE);
+}
 /**
  * The card must be older than this many tool calls. The since-card list covers a median 4 calls (it lists them anyway), so
  * a card 15 calls old is well past that and stale in Done and Next step; the audit's median was 40. A fork on a 210k
@@ -27,7 +32,7 @@ export const CARD_LATE_MIN_CALLS = 15;
  */
 export function lateRefreshDue(state: TaskCardState, tokens: number, windowTokens: number, callsSince: number): { due: boolean; state: TaskCardState } {
   if (!(tokens > 0) || !(windowTokens > 0) || state.stretchDone !== true || state.lateDone === true) return { due: false, state };
-  if (tokens < windowTokens * CARD_LATE_SHARE || callsSince < CARD_LATE_MIN_CALLS) return { due: false, state };
+  if (tokens < lateRefreshTokens(windowTokens) || callsSince < CARD_LATE_MIN_CALLS) return { due: false, state };
   return { due: true, state: { ...state, lastTokens: tokens, refreshes: state.refreshes + 1, lateDone: true } };
 }
 

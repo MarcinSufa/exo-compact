@@ -75,6 +75,7 @@ describe('3.47.0 (S4zu) task card text', () => {
     const prompt = renderCardPrompt(CARD, '/r/briefs/abc.md');
     expect(prompt).toContain('## Acceptance checks');
     expect(prompt).toContain('/r/briefs/abc.md');
+    expect(prompt).toContain('## Facts');
     expect(prompt).toContain('Keep every rule and decision in it');
     expect(prompt.endsWith(CARD)).toBe(true);
   });

@@ -98,7 +98,7 @@
     "taskCard": {
       "type": "boolean",
       "title": "Task card",
-      "description": "Keep a short task card written by the session's own model (a background fork as the context fills) and put it in the seed instead of the whole brief; once a card exists a cut keeps about 8000 tokens (seed + kept messages).",
+      "description": "Keep a short task card written by the session's own model (a background fork as the context fills) and put it in the seed instead of the whole brief; once a card exists a cut keeps about 10000 tokens (seed + kept messages).",
       "default": true
     },
     "sinceCard": {
@@ -110,8 +110,8 @@
     "lateCardRefresh": {
       "type": "boolean",
       "title": "Late task card refresh",
-      "description": "Refresh the task card a second time, in the background, at about 85% of the compaction window when it is more than 15 tool calls old, so the card at the cut is fresh; the card then also says how many tool calls it is behind the kept messages. One extra fork per cut cycle (a cost driver). Needs taskCard.",
-      "default": false
+      "description": "Refresh the task card a second time, in the background, shortly before the automatic cut (at 90% of the context size where it happens) when the card is more than 15 tool calls old, so the card at the cut is fresh; the card then also says how many tool calls it is behind the kept messages. At most one extra fork per cut cycle (a cost driver). Needs taskCard.",
+      "default": true
     },
     "recipes": {
       "type": "boolean",
@@ -146,8 +146,8 @@
     "cardTotalBudgetTokens": {
       "type": "number",
       "title": "Seed and tail budget with a task card",
-      "description": "Tokens for the seed plus the kept tail after a cut once a task card exists (tail 3/8, notes 1/8, seed the rest); about what native compaction keeps.",
-      "default": 8000
+      "description": "Tokens for the seed plus the kept tail after a cut once a task card exists (tail 3/8, notes 1/8, seed the rest).",
+      "default": 10000
     },
     "totalBudgetTokens": {
       "type": "number",
