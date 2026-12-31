@@ -38,7 +38,7 @@ Constraints · Task card · Task brief · Work state · Session map · Working n
 ```
 
 - **Budget.** The seed and the kept tail share one token budget: `totalBudgetTokens`, or
-  `cardTotalBudgetTokens` once a card exists, about what native compaction keeps.
+  `cardTotalBudgetTokens` once a card exists.
 - **Shrinking.** When the seed does not fit, sections shrink in a fixed order: working notes, then
   the brief, then the card's own tail lines, and last the user's rules files (3.57.0). If the seed
   still does not fit, the cut goes to native compaction.

@@ -20,7 +20,7 @@ import { defaultJevCriteria, isJevAllowed, renderJevPointer, selectJ } from './c
 import type { JevDecisionLogEntry } from './core/select-j.js';
 import { pickTail } from './core/tail.js';
 import { canFollowTail, hiddenMessageNote, notShownIn, parsePendingHidden, PENDING_HIDDEN_TIMEOUT_MS } from './core/pending-hidden.js';
-import { CARD_LATE_SHARE, cardAgeLine, countToolCallsSince, lateRefreshDue } from './core/late-card.js';
+import { cardAgeLine, countToolCallsSince, lateRefreshDue, lateRefreshTokens } from './core/late-card.js';
 import { collectRecipes, renderRecipes, RECIPES_BUDGET_TOKENS, type Recipe } from './core/recipes.js';
 import { collectSinceCard, parseCardHorizon, renderSinceCard, type SinceCardHorizon, type SinceCardSteps } from './core/since-card.js';
 import { renderTranscriptPointer, resolveTranscriptPath } from './core/transcript-pointer.js';
@@ -584,6 +584,11 @@ export const register: Register = (on: On, options: PluginOptions) => {
           let taskCardText: string | undefined;
           let briefIsLastPrompt = false;
           if (taskCardEnabled) {
+            const pendingCard = cardRefreshes.get(sessionId);
+            if (pendingCard !== undefined) {
+              await Promise.race([pendingCard, $.clock.sleep(CARD_REFRESH_WAIT_MS, { signal })]);
+              notice(`seed.task_card_wait=${cardRefreshes.has(sessionId) ? 0 : 1}`);
+            }
             // 3.55.0 (external review 5 A3): the card's brief id is read before and after its text; a refresh that landed
             // in between (text and id are two writes) leaves the pair unproven, and the card is left out.
             const cardBriefPath = `${baseDir}/${TASK_CARD_BRIEF_FILE}`;
@@ -1260,7 +1265,7 @@ export const register: Register = (on: On, options: PluginOptions) => {
           // 4.7.0 (CONTRACT S5j, core/late-card.ts): with `lateCardRefresh` the card says how many tool calls came after it,
           // unless the "Since the card" section above already lists them.
           let cardAge = '';
-          if (taskCardBody && optionBoolean(options, 'lateCardRefresh', false)) {
+          if (taskCardBody && optionBoolean(options, 'lateCardRefresh', true)) {
             try {
               let ageSteps = sinceSteps;
               if (ageSteps === undefined) {
@@ -1626,7 +1631,7 @@ export const register: Register = (on: On, options: PluginOptions) => {
       });
       if (outcome.timedOut) notice('capture.timeout');
       if (optionBoolean(options, 'taskCard', true)) {
-        void refreshTaskCard({ cwd: () => $.session.cwd(), root: () => $.session.root(), id: () => $.session.id(), exists: (path: string) => $.fs.exists(path), read: (path: string) => $.fs.read(path), write: (path: string, text: string) => $.fs.write(path, text), home: homeDir, inert: () => preflight.inert, secure: secureRoot, usage: async (withWindow: boolean) => { const usage = await $.session.usage(withWindow ? { breakdown: 'summary' } : undefined); return { tokens: usage.context.tokens, window: usage.context.breakdown?.rawMaxTokens ?? usage.context.window }; }, fork: async (prompt: string) => forkReply(await $.model.fork({ prompt })), horizon: async () => lastToolUseId(await $.session.messages() as unknown as SessionMessage[]), late: optionBoolean(options, 'lateCardRefresh', false) ? { messages: async () => await $.session.messages() as unknown as SessionMessage[] } : undefined, now: async () => Number(await $.clock.now()), log: (line: string) => notice(line) });
+        void refreshTaskCard({ cwd: () => $.session.cwd(), root: () => $.session.root(), id: () => $.session.id(), exists: (path: string) => $.fs.exists(path), read: (path: string) => $.fs.read(path), write: (path: string, text: string) => $.fs.write(path, text), home: homeDir, inert: () => preflight.inert, secure: secureRoot, usage: async (withWindow: boolean) => { const usage = await $.session.usage(withWindow ? { breakdown: 'summary' } : undefined); return { tokens: usage.context.tokens, window: usage.context.breakdown?.rawMaxTokens ?? usage.context.window }; }, fork: async (prompt: string) => forkReply(await $.model.fork({ prompt })), horizon: async () => lastToolUseId(await $.session.messages() as unknown as SessionMessage[]), late: optionBoolean(options, 'lateCardRefresh', true) ? { messages: async () => await $.session.messages() as unknown as SessionMessage[] } : undefined, now: async () => Number(await $.clock.now()), log: (line: string) => notice(line) });
       }
       // 3.25.0 (CONTRACT S4x): refresh the recall index and its vectors after every answer, so a cut finds
       // them ready instead of starting a build. The worker skips small growth; the launch is not awaited.
@@ -1672,7 +1677,7 @@ export const register: Register = (on: On, options: PluginOptions) => {
     const notice = noticeLog({ emit: (...args: [string, { to: 'debug' }?]) => $.ui.log(...args), surfaces: () => $.session.surfaces(), entrypoint: () => $.env.get('CLAUDE_CODE_ENTRYPOINT'), childSession: () => $.env.get('CLAUDE_CODE_CHILD_SESSION'), briefChild: () => $.env.get('EXOVAULT_BRIEF_CHILD'), logFile: async () => { const noticeRoot = await findCaptureRoot({ cwd: () => $.session.cwd(), exists: (path: string) => $.fs.exists(path), root: () => $.session.root(), home: homeDir, inert: () => preflight.inert, secure: secureRoot }); return noticeRoot === null ? undefined : `${capturePath(String(await $.session.id()), noticeRoot)}/notices.log`; }, read: (path: string) => $.fs.read(path), write: (path: string, text: string) => $.fs.write(path, text), now: () => $.clock.now() });
     const below = await next(input);
     if (optionBoolean(options, 'taskCard', true) && !(input as { agent_id?: string }).agent_id) {
-      void refreshTaskCard({ cwd: () => $.session.cwd(), root: () => $.session.root(), id: () => $.session.id(), exists: (path: string) => $.fs.exists(path), read: (path: string) => $.fs.read(path), write: (path: string, text: string) => $.fs.write(path, text), home: homeDir, inert: () => preflight.inert, secure: secureRoot, usage: async (withWindow: boolean) => { const usage = await $.session.usage(withWindow ? { breakdown: 'summary' } : undefined); return { tokens: usage.context.tokens, window: usage.context.breakdown?.rawMaxTokens ?? usage.context.window }; }, fork: async (prompt: string) => forkReply(await $.model.fork({ prompt })), horizon: async () => (input as { tool_use_id?: string }).tool_use_id || undefined, late: optionBoolean(options, 'lateCardRefresh', false) ? { messages: async () => await $.session.messages() as unknown as SessionMessage[] } : undefined, now: async () => Number(await $.clock.now()), log: (line: string) => notice(line) });
+      void refreshTaskCard({ cwd: () => $.session.cwd(), root: () => $.session.root(), id: () => $.session.id(), exists: (path: string) => $.fs.exists(path), read: (path: string) => $.fs.read(path), write: (path: string, text: string) => $.fs.write(path, text), home: homeDir, inert: () => preflight.inert, secure: secureRoot, usage: async (withWindow: boolean) => { const usage = await $.session.usage(withWindow ? { breakdown: 'summary' } : undefined); return { tokens: usage.context.tokens, window: usage.context.breakdown?.rawMaxTokens ?? usage.context.window }; }, fork: async (prompt: string) => forkReply(await $.model.fork({ prompt })), horizon: async () => (input as { tool_use_id?: string }).tool_use_id || undefined, late: optionBoolean(options, 'lateCardRefresh', true) ? { messages: async () => await $.session.messages() as unknown as SessionMessage[] } : undefined, now: async () => Number(await $.clock.now()), log: (line: string) => notice(line) });
     }
     if (!optionBoolean(options, 'recallEnabled', true) || !optionBoolean(options, 'briefLimits', true)) return below;
     const target = pushTarget({ ...((input.tool_input ?? {}) as Record<string, unknown>), tool: input.tool_name });
@@ -1981,12 +1986,16 @@ function lastToolUseId(messages: readonly SessionMessage[]): string | undefined 
 
 /** One refresh at a time per session, and the compaction window read once per session. */
 const cardRefreshing = new Set<string>();
+/** The refresh running per session: a cut waits for it, or the seed gets the card from before it. */
+const cardRefreshes = new Map<string, Promise<void>>();
+/** Recorded refreshes took 5-8 s. Stays well below the cut's own `timeoutMs` (30 s), past which core compacts instead. */
+const CARD_REFRESH_WAIT_MS = 10_000;
 const cardWindows = new Map<string, number>();
 
 /**
  * 3.47.0 (CONTRACT S4zu, core/task-card.ts): when the context has grown enough since the last refresh, forks the
- * main thread in the background to rewrite the task card. Never awaited by the hook's result: the fork's reply
- * lands in the card file whenever it comes, and any failure leaves the previous card in place.
+ * main thread in the background to rewrite the task card. Awaited only by a cut, for CARD_REFRESH_WAIT_MS at most: the
+ * fork's reply lands in the card file whenever it comes, and any failure leaves the previous card in place.
  */
 async function refreshTaskCard(host: TaskCardHost): Promise<void> {
   try {
@@ -2014,7 +2023,7 @@ async function refreshTaskCard(host: TaskCardHost): Promise<void> {
       // 4.7.0 (S5j, core/late-card.ts): a second refresh close to the cut when the card has fallen behind. The calls since the
       // card's horizon are counted only past the late share, so the common tool call stays as cheap as before.
       let lateCalls: number | undefined;
-      if (!step.due && host.late && step.state.stretchDone === true && step.state.lateDone !== true && windowTokens > 0 && tokens >= windowTokens * CARD_LATE_SHARE) {
+      if (!step.due && host.late && step.state.stretchDone === true && step.state.lateDone !== true && windowTokens > 0 && tokens >= lateRefreshTokens(windowTokens)) {
         const horizonPath = `${baseDir}/${TASK_CARD_HORIZON_FILE}`;
         const cardHorizon = (await host.exists(horizonPath)) ? parseCardHorizon(await host.read(horizonPath)) : undefined;
         lateCalls = countToolCallsSince(await host.late.messages(), cardHorizon);
@@ -2037,7 +2046,7 @@ async function refreshTaskCard(host: TaskCardHost): Promise<void> {
       const giveBack = async () => {
         try { if ((await host.read(statePath)) === JSON.stringify(step.state)) await host.write(statePath, JSON.stringify(previous)); } catch { /* the step stays spent */ }
       };
-      void Promise.resolve().then(() => host.fork(renderCardPrompt(current, briefPath)))
+      cardRefreshes.set(sessionId, Promise.resolve().then(() => host.fork(renderCardPrompt(current, briefPath)))
         .then(async (reply) => {
           const parsed = 'text' in reply ? parseCardReply(reply.text, estimateTokens) : undefined;
           // 4.9.2: the fork sees the whole context and can copy a key into the card, so the card is redacted before it is written.
@@ -2054,7 +2063,7 @@ async function refreshTaskCard(host: TaskCardHost): Promise<void> {
           host.log(`${'text' in reply ? `task_card.refresh=${card ? 'written' : 'unparsed'} size=${card ? estimateTokens(card) : 0}` : `task_card.refresh=no_reply reason=${reply.reason}`}${forkUsageLog(reply.usage)}`);
         })
         .catch(async () => { await giveBack(); host.log('task_card.refresh=error'); })
-        .finally(() => { cardRefreshing.delete(sessionId); });
+        .finally(() => { cardRefreshing.delete(sessionId); cardRefreshes.delete(sessionId); }));
     } finally {
       if (!forked) cardRefreshing.delete(sessionId);
     }

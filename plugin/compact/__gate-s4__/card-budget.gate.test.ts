@@ -75,13 +75,13 @@ describe('3.47.0 (S4zu) a cut with a card', () => {
   it('keeps the card total when totalBudgetTokens arrives with its manifest default (w17 w60h)', async () => {
     const { lines } = await cut(2000, true, true, { totalBudgetTokens: 20000 });
     expect(lines).toContain(`seed.budget_total=${CARD_TOTAL_BUDGET_TOKENS} seed.budget_count=real`);
-    expect(lines).toContain('seed.budget_split seed=5000 tail=3000 dense=1000');
+    expect(lines).toContain('seed.budget_split seed=6250 tail=3750 dense=1250');
   });
 
   it('keeps a newest prompt past the tail budget and cuts instead of falling back', async () => {
     const { lines, next, seed, tail } = await cut(25500, true);
     expect(lines).toContain(`seed.budget_total=${CARD_TOTAL_BUDGET_TOKENS} seed.budget_count=real`);
-    expect(lines).toContain('seed.budget_split seed=5000 tail=3000 dense=1000');
+    expect(lines).toContain('seed.budget_split seed=6250 tail=3750 dense=1250');
     expect(lines.join('\n')).not.toContain('compact.fallback=budget');
     expect(next).not.toHaveBeenCalled();
     expect(tail).toContain('Task 5 of 8. Change the panel');

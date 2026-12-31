@@ -9,7 +9,7 @@ to disk, and what each feature costs.
 | Path | Enabled by | Sent | To |
 |---|---|---|---|
 | The seed and kept tail | always, at a cut | the new context of the session | Anthropic, like any message in the session |
-| Task card refresh | `taskCard` (default on) | a background fork of the session, asked to rewrite the card | Anthropic, through Claude Code's `$.model.fork` |
+| Task card refresh, up to twice per cut cycle | `taskCard`, the second one `lateCardRefresh` (both default on) | a background fork of the session, asked to rewrite the card | Anthropic, through Claude Code's `$.model.fork` |
 | Brief checklist | `briefDigestModel` (default `"sonnet"`), only with `taskCard=false` | the saved brief text | Anthropic, through `claude -p --model <alias>` |
 | Vector runtime install | `recallVectors` (default on), on first use | an npm install of `@huggingface/transformers` and a download of `Xenova/multilingual-e5-small` | npm registry, Hugging Face |
 | Jev rule check | `ruleCheck` (default **off**) | the card's rules, the turn's final message (up to 12,000 chars) and the uncommitted diff (up to 80,000 chars), with secrets redacted | `api.typesafe.ai` |

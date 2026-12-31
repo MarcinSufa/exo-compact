@@ -4,6 +4,14 @@ Notable changes per version. `plugin/compact/CONTRACT.md` has the full behaviour
 
 ## Unreleased
 
+- The task card keeps more of what the session found. It has a `Facts` section (causes, numbers, ids, paths, who said
+  what) and its cap in the seed goes from 2500 to 3750 tokens; `cardTotalBudgetTokens` goes from 8000 to 10000 to hold it.
+- `lateCardRefresh` is on by default and runs before the cut. It used to wait for 85% of the whole window, which on a
+  200k window lies past the automatic cut, so it never ran there. It now runs at 90% of the cut point, when the card is at
+  least 15 tool calls or 20000 tokens of context old (before: only the calls, so a few large reads were missed). A cut
+  waits up to 10 seconds for a card that is being written. Cost: at most one more background fork per cut cycle.
+- Measured on 8 recorded cuts, 96 questions, one run: from the context alone the new card answers 74, the old one 56,
+  native compaction 84. With transcript search allowed: 89, 92 and 92, with fewer searches (0.77 per question, was 1.26).
 - A large tool result whose text a cut removed now says so: the marker left in its place tells the model that it received
   the result in full and that only the compaction removed the text. Before, the bare pointer looked like a tool that
   returned nothing, and the model could say it had never read a file it had read, and withdraw a correct answer.

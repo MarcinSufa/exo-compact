@@ -17,12 +17,12 @@ export const TASK_CARD_BRIEF_FILE = 'task-card.brief';
 /** 4.6.0 (S5f): the newest tool call the card's fork could see, `{ toolUseId, at, tokens }`, or `{}` when it saw none (core/since-card.ts). */
 export const TASK_CARD_HORIZON_FILE = 'task-card.horizon.json';
 /** The card's cap in the seed. */
-export const TASK_CARD_MAX_TOKENS = 2500;
+export const TASK_CARD_MAX_TOKENS = 3750;
 /**
  * The cap of the fork's answer in the card file (3.50.0): room for every section, so the stop check and a later read
  * see them all; the seed shows what fits its own cap, every section trimmed alike (`capCard`).
  */
-export const TASK_CARD_FILE_MAX_TOKENS = 4000;
+export const TASK_CARD_FILE_MAX_TOKENS = 5500;
 /**
  * The once-per-stretch refresh, close to the cut. 3.47-3.48 refreshed at 45% and every 15% after: 15 forks for
  * 9 cuts in w17 w60i (~$1.6 of $5.88). This schedule, replayed on the recorded token readings of w60i and w60h,
@@ -32,7 +32,7 @@ export const CARD_CUT_SHARE = 0.6;
 /** A new task (a newer saved brief than the card's) refreshes once the context passes this share. */
 export const CARD_TASK_SHARE = 0.45;
 /** Total seed + tail budget (real tokens) while the card is on: about what native compaction keeps. */
-export const CARD_TOTAL_BUDGET_TOKENS = 8000;
+export const CARD_TOTAL_BUDGET_TOKENS = 10000;
 /**
  * The split of that total: the tail gets 3/8 (3k of 8k) and the working notes 1/8; the seed holds the rest (card,
  * the user's own instructions, work state). The generic split (`scaledBudgets`) gives the tail 54%, which left a
@@ -115,6 +115,8 @@ export function renderCardPrompt(current: string | undefined, briefPath: string 
     '(the instructions that apply to the current task: the session-wide ones (report format and language, test rules, limits) and this task\'s own (scope, files not to touch, naming). Leave out rules that applied only to an earlier, finished task. One line each, with its source in brackets, e.g. [brief line 40] or [user, turn about X]. Copy exact strings, names, paths and numbers character for character. At most 25 lines.)',
     '## Decisions',
     '(what was decided and why, including corrections: write only the current value)',
+    '## Facts',
+    '(what was found, measured or changed that a follow-up question or the next steps may need, one line each, newest value only: causes, results with their numbers, statuses, ids, branches, PRs, URLs, file paths with lines, commands that work, who said what. Copy exact values character for character. This is the longest section)',
     '## Done',
     '(what is finished and verified, with file paths)',
     CARD_ACCEPTANCE_HEADING,
@@ -122,7 +124,7 @@ export function renderCardPrompt(current: string | undefined, briefPath: string 
     '## Next step',
     '(the very next action)',
     '',
-    `Stay under ${words} words. Leave out what is already done and no longer constrains the work. Do not invent anything: write only what this conversation says.`,
+    `Stay under ${words} words. Do not invent anything: write only what this conversation says.`,
     ...(briefPath ? ['', `The full task brief is saved at ${briefPath}; cite its lines in Rules rather than paraphrasing them loosely.`] : []),
     ...(current ? ['', 'Your previous card is below. Keep every rule and decision in it that still applies to the current task, unless the conversation since then changed it, and update the rest:', '', current] : []),
   ].join('\n');
